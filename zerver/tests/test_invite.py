@@ -33,7 +33,10 @@ from zerver.actions.create_user import (
     process_new_human_user,
     set_up_streams_and_groups_for_new_human_user,
 )
-from zerver.actions.custom_profile_fields import try_add_realm_custom_profile_field
+from zerver.actions.custom_profile_fields import (
+    do_update_user_custom_profile_data_if_changed,
+    try_add_realm_custom_profile_field,
+)
 from zerver.actions.default_streams import do_add_default_stream, do_remove_default_stream
 from zerver.actions.invites import (
     do_create_multiuse_invite_link,
@@ -384,6 +387,16 @@ class InviteUserTest(InviteUserBase):
         inviter = self.example_user("iago")
         deactivated_user = self.example_user("hamlet")
         self.login_user(inviter)
+        name_fields = self.add_name_profile_fields(inviter.realm)
+        do_update_user_custom_profile_data_if_changed(
+            deactivated_user,
+            [
+                {"id": name_fields["first_name"].id, "value": "Old"},
+                {"id": name_fields["last_name"].id, "value": "Name"},
+            ],
+            acting_user=None,
+            notify=False,
+        )
         # Users deactivated before this policy may still have channels.
         do_deactivate_user(deactivated_user, acting_user=None)
         self.assertTrue(get_user_subscribed_streams(deactivated_user).exists())
@@ -400,10 +413,33 @@ class InviteUserTest(InviteUserBase):
         deactivated_user.refresh_from_db()
         self.assertTrue(deactivated_user.is_active)
         self.assertTrue(deactivated_user.is_guest)
+        self.assertEqual(deactivated_user.full_name, "Hamlet, King")
+        self.assertEqual(
+            {
+                field_name: CustomProfileFieldValue.objects.get(
+                    user_profile=deactivated_user, field=field
+                ).value
+                for field_name, field in name_fields.items()
+            },
+            {"first_name": "King", "last_name": "Hamlet"},
+        )
         self.assertEqual(
             [stream.name for stream in get_user_subscribed_streams(deactivated_user)],
             ["Rome"],
         )
+
+        # Name fields that already match the import still fix an older name.
+        do_change_full_name(deactivated_user, "King Hamlet", acting_user=None, notify=False)
+        do_deactivate_user(deactivated_user, acting_user=None)
+        result = self.invite(
+            f"Hamlet, King, {deactivated_user.delivery_email}",
+            ["Rome"],
+            invite_as=PreregistrationUser.INVITE_AS["GUEST_USER"],
+            bulk_import_users=True,
+        )
+        self.assert_json_success(result)
+        deactivated_user.refresh_from_db()
+        self.assertEqual(deactivated_user.full_name, "Hamlet, King")
 
     def test_invite_reactivates_deactivated_user(self) -> None:
         inviter = self.example_user("iago")
