@@ -30,6 +30,7 @@ from zerver.actions.custom_profile_fields import (
     NAME_PROFILE_FIELD_NAMES,
     do_update_user_custom_profile_data_if_changed,
     full_name_from_name_fields,
+    sync_full_name_from_name_fields,
 )
 from zerver.actions.streams import bulk_add_subscriptions
 from zerver.actions.user_groups import bulk_add_members_to_user_groups
@@ -321,7 +322,7 @@ def do_bulk_import_users(
 
     users_to_create: list[BulkImportUser] = []
     existing_users_to_update: list[UserProfile] = []
-    users_to_reactivate: list[UserProfile] = []
+    users_to_reactivate: dict[UserProfile, BulkImportUser] = {}
     for user in valid_users:
         error = existing_user_errors.get(user.email)
         existing_user = existing_users.get(user.email.casefold())
@@ -333,7 +334,7 @@ def do_bulk_import_users(
             existing_users_to_update.append(existing_user)
         elif not existing_user.is_active and not existing_user.is_mirror_dummy:
             if can_reactivate_user_for_invite(user_profile, existing_user):
-                users_to_reactivate.append(existing_user)
+                users_to_reactivate[existing_user] = user
             else:
                 errors.append(
                     (user.email, _("Insufficient permission to reactivate this user."), False)
@@ -387,7 +388,7 @@ def do_bulk_import_users(
     missing_name_fields = [
         field_name for field_name in NAME_PROFILE_FIELD_NAMES if field_name not in custom_fields
     ]
-    if users_to_create and missing_name_fields:
+    if (users_to_create or users_to_reactivate) and missing_name_fields:
         raise JsonableError(
             _("Missing custom profile fields: {field_names}").format(
                 field_names=", ".join(missing_name_fields)
@@ -417,7 +418,7 @@ def do_bulk_import_users(
     generate_and_upload_jdenticon_avatars(new_users, str(realm.uuid), future=False)
 
     reactivate_users_for_invite(users_to_reactivate, invite_as=invite_as, acting_user=user_profile)
-    existing_users_to_subscribe = existing_users_to_update + users_to_reactivate
+    existing_users_to_subscribe = existing_users_to_update + list(users_to_reactivate)
     imported_users = existing_users_to_subscribe + new_users
 
     streams_to_add = set(streams) | default_streams
@@ -437,17 +438,23 @@ def do_bulk_import_users(
                 realm, streams_to_add, existing_users_to_subscribe, acting_user=user_profile
             )
 
-    # Set after subscribing, so users who just gained access to the new
+    # Set after subscribing, so users who just gained access to these
     # users also receive these updates. No bot DM about the change is
-    # needed for a brand-new account.
-    for user, new_user in zip(users_to_create, new_users, strict=True):
+    # needed for a new or just reactivated account.
+    users_to_set_name_fields = dict(zip(new_users, users_to_create, strict=True))
+    users_to_set_name_fields.update(users_to_reactivate)
+    for imported_user, user in users_to_set_name_fields.items():
         profile_data: list[ProfileDataElementUpdateDict] = [
             {"id": custom_fields["first_name"], "value": user.first_name},
             {"id": custom_fields["last_name"], "value": user.last_name},
         ]
         do_update_user_custom_profile_data_if_changed(
-            new_user, profile_data, acting_user=user_profile, notify=False
+            imported_user, profile_data, acting_user=user_profile, notify=False
         )
+    for reactivated_user in users_to_reactivate:
+        # The name only syncs when a name field changes, so a user whose
+        # fields already match the import may still have an older name.
+        sync_full_name_from_name_fields(reactivated_user, acting_user=user_profile)
 
     add_users_to_invite_groups(imported_users, user_groups, acting_user=user_profile)
 
