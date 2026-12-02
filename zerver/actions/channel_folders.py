@@ -15,7 +15,7 @@ from zerver.tornado.django_api import send_event_on_commit
 # Not durable: this runs standalone from the create-folder view, but is also
 # called while auto-building a channel's folder tree inside the channel
 # create/rename transactions, where a nested durable block is disallowed.
-@transaction.atomic
+@transaction.atomic(savepoint=False)
 def check_add_channel_folder(
     realm: Realm,
     name: str,
@@ -189,7 +189,6 @@ def do_unarchive_channel_folder(channel_folder: ChannelFolder, *, acting_user: U
     )
 
     do_send_channel_folder_update_event(channel_folder, dict(is_archived=False))
-
 
 
 # DRC channel-folder naming convention. A channel named exactly

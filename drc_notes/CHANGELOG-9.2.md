@@ -39,6 +39,7 @@ This document tracks all modifications made to the `drc_9.2.x` branch relative t
 **Files**: `zerver/views/auth.py`, `zproject/dev_settings.py`
 
 Added `block_user_agent()` function that checks the request User-Agent against `settings.BLOCKED_USER_AGENTS`. Applied at:
+
 - `login_page()` — returns 403 with a custom error template
 - `api_get_server_settings()` — returns bare 403
 
@@ -187,6 +188,7 @@ See [Section 2](#2-mobile--desktop-app-blocking) — `/login/` redirects externa
 ### Custom templates
 
 **Files**:
+
 - `templates/zerver/drc_login_error.html` — 403 error page for blocked agents
 - `templates/zerver/drc_reports.html` — DRC reports admin page
 - `templates/zerver/login_drc.html` — Custom DRC login template
@@ -201,6 +203,7 @@ See [Section 2](#2-mobile--desktop-app-blocking) — `/login/` redirects externa
 **File**: `zerver/lib/send_email.py`
 
 The `send_email()` function early-returns (skips sending) for any template not in the allowlist:
+
 - `zerver/emails/drc_reports`
 - `zerver/emails/invitation`
 
@@ -215,6 +218,7 @@ This prevents Zulip from sending notification emails, digest emails, etc.
 **Files**: `zerver/views/drc_scripts.py`, `zproject/urls.py`
 
 A comprehensive admin panel providing:
+
 - **Get Conversation** — export DMs between two users in a date range
 - **Get User Messages** — export all messages for a user
 - **Get User Roles** — CSV of all user roles
@@ -251,6 +255,7 @@ Dead nginx log parsing code was removed in favor of the database query approach.
 **File**: `zerver/lib/upload/s3.py`
 
 The S3 bucket client is configured with:
+
 - `region_name = "us-east-2"` (hardcoded)
 - `signature_version = "s3v4"` (replacing the conditional auth/unsigned logic)
 
@@ -284,6 +289,7 @@ it (`tools/`, `tools/ci/`, `docker/`).
 ### Removed GitHub Actions workflows
 
 **Deleted files**:
+
 - `.github/FUNDING.yml`
 - `.github/ISSUE_TEMPLATE/*`
 - `.github/pull_request_template.md`
@@ -295,6 +301,7 @@ it (`tools/`, `tools/ci/`, `docker/`).
 ### Removed legacy Jenkins Docker/K8s definitions
 
 **Deleted files**:
+
 - `jenkins/docker/test/Dockerfile`
 - `jenkins/docker/test/docker.sh`
 - `jenkins/docker/test/entrypoint.sh`
@@ -305,7 +312,7 @@ it (`tools/`, `tools/ci/`, `docker/`).
 **File**: `tools/ci/Dockerfile`
 
 - Added DRC labels (`com.datarecognitioncorp.name`, `com.datarecognitioncorp.version`)
-- Changed UID/GID from 1001 to 1000 for the `github` user (matches Jenkins agent expectations)
+- Changed the GitHub runner user's UID/GID from 1001 to 1000 (matches Jenkins agent expectations)
 
 ---
 
@@ -313,11 +320,11 @@ it (`tools/`, `tools/ci/`, `docker/`).
 
 ### New settings added
 
-| Setting | File | Purpose |
-|---------|------|---------|
-| `BLOCKED_CLIENT_NAMES` | `zproject/default_settings.py` | Set of client names blocked by middleware |
-| `BLOCKED_USER_AGENTS` | `zproject/dev_settings.py` | List of user-agent strings blocked at login |
-| `EDIRECT_REDIRECT` | `zproject/dev_settings.py` | URL to redirect `/login/` to |
+| Setting                | File                           | Purpose                                     |
+| ---------------------- | ------------------------------ | ------------------------------------------- |
+| `BLOCKED_CLIENT_NAMES` | `zproject/default_settings.py` | Set of client names blocked by middleware   |
+| `BLOCKED_USER_AGENTS`  | `zproject/dev_settings.py`     | List of user-agent strings blocked at login |
+| `EDIRECT_REDIRECT`     | `zproject/dev_settings.py`     | URL to redirect `/login/` to                |
 
 ---
 
@@ -338,46 +345,46 @@ it (`tools/`, `tools/ci/`, `docker/`).
 
 ## Commit Log (chronological)
 
-| Date | Commit | Description |
-|------|--------|-------------|
-| 2024-12-30 | `0b1c8c4a69` | Initial patch (post-upgrade baseline) |
+| Date       | Commit       | Description                                               |
+| ---------- | ------------ | --------------------------------------------------------- |
+| 2024-12-30 | `0b1c8c4a69` | Initial patch (post-upgrade baseline)                     |
 | 2025-01-02 | `d07e461a03` | PAS-379: Post-upgrade changes (templates, URLs, redirect) |
-| 2025-01-02 | `ce7e9ee07a` | Delete .github directory |
-| 2025-01-13 | `6ac8c332e9` | Show all users in buddy list |
-| 2025-01-13 | `47e46d51d6` | Hide "other" users section |
-| 2025-01-13 | `c0e65f9943` | Fix width (typeahead) |
-| 2025-01-13 | `e2ee09e86e` | PAS-380: Fix channel display |
-| 2025-01-13 | `77ceb994e3` | Hide other (additional) |
-| 2025-01-13 | `b2a874ac6c` | PAS-382: Show offline users for guests/members |
-| 2025-01-13 | `772bc1f1a6` | PAS-384: Remove privacy settings for members |
-| 2025-01-13 | `ea363004ba` | Remove privacy settings |
-| 2025-01-13 | `959cd8fcf9` | Revert PAS-382 (show offline users) |
-| 2025-01-13 | `71a74a9b41` | Revert implementation |
-| 2025-01-14 | `005d343bd0` | PAS-385: Disable member unsubscribe |
-| 2025-01-14 | `83cbc2fb50` | Disable member unsubscribe implementation |
-| 2025-01-14 | `b5e234d172` | Fix sharding |
-| 2025-01-14 | `f532f0d73a` | Sharding fix (continued) |
-| 2025-01-14 | `ca6894a1de` | Merge sharding fix |
-| 2025-01-16 | `43a4a37656` | Buddy list: show all users |
-| 2025-01-28 | `a8026b4b5d` | Move sidebar update (fix admin slowdowns) |
-| 2025-02-06 | `700c5cdee0` | PAS-393: Block access (login redirect) |
-| 2025-02-19 | `6c320a257e` | Fix Zulip CI |
-| 2025-02-19 | `809e54dbca` | Update repos (Jenkins) |
-| 2025-02-19 | `902e339e0a` | Add dev settings |
-| 2025-03-07 | `7d059387d9` | Disable emojis for PAS announcements |
-| 2025-04-09 | `b62e261f7b` | Fix sharding default |
-| 2025-04-14 | `b4d416838c` | Update (Jenkins) |
-| 2025-08-21 | `48ea9abdbf` | Update the pipeline (Jenkins) |
-| 2025-08-27 | `3c8e91b8fe` | Update (Jenkins) |
-| 2025-08-27 | `9ecbd4f852` | Jenkins updates (clean) |
-| 2025-09-18 | `3f430b26de` | PAS-400: Block reactions on PAS Announcements |
-| 2025-09-18 | `fcf72a72da` | Update build-release |
-| 2026-02-09 | `9b00488562` | PAS-447: Block mobile access (nginx parsing) |
-| 2026-05-05 | `2aa2996d47` | Fix mobile users tool |
-| 2026-08-28 | `aefe2c7d20` | Add BlockClientsMiddleware |
-| 2026-08-28 | `eefdbb45c7` | Merge PR #97 |
-| 2026-08-28 | `f871e7a405` | Remove dead nginx log parsing |
-| 2026-08-28 | `f0a7bb4537` | Merge PR #98 |
+| 2025-01-02 | `ce7e9ee07a` | Delete .github directory                                  |
+| 2025-01-13 | `6ac8c332e9` | Show all users in buddy list                              |
+| 2025-01-13 | `47e46d51d6` | Hide "other" users section                                |
+| 2025-01-13 | `c0e65f9943` | Fix width (typeahead)                                     |
+| 2025-01-13 | `e2ee09e86e` | PAS-380: Fix channel display                              |
+| 2025-01-13 | `77ceb994e3` | Hide other (additional)                                   |
+| 2025-01-13 | `b2a874ac6c` | PAS-382: Show offline users for guests/members            |
+| 2025-01-13 | `772bc1f1a6` | PAS-384: Remove privacy settings for members              |
+| 2025-01-13 | `ea363004ba` | Remove privacy settings                                   |
+| 2025-01-13 | `959cd8fcf9` | Revert PAS-382 (show offline users)                       |
+| 2025-01-13 | `71a74a9b41` | Revert implementation                                     |
+| 2025-01-14 | `005d343bd0` | PAS-385: Disable member unsubscribe                       |
+| 2025-01-14 | `83cbc2fb50` | Disable member unsubscribe implementation                 |
+| 2025-01-14 | `b5e234d172` | Fix sharding                                              |
+| 2025-01-14 | `f532f0d73a` | Sharding fix (continued)                                  |
+| 2025-01-14 | `ca6894a1de` | Merge sharding fix                                        |
+| 2025-01-16 | `43a4a37656` | Buddy list: show all users                                |
+| 2025-01-28 | `a8026b4b5d` | Move sidebar update (fix admin slowdowns)                 |
+| 2025-02-06 | `700c5cdee0` | PAS-393: Block access (login redirect)                    |
+| 2025-02-19 | `6c320a257e` | Fix Zulip CI                                              |
+| 2025-02-19 | `809e54dbca` | Update repos (Jenkins)                                    |
+| 2025-02-19 | `902e339e0a` | Add dev settings                                          |
+| 2025-03-07 | `7d059387d9` | Disable emojis for PAS announcements                      |
+| 2025-04-09 | `b62e261f7b` | Fix sharding default                                      |
+| 2025-04-14 | `b4d416838c` | Update (Jenkins)                                          |
+| 2025-08-21 | `48ea9abdbf` | Update the pipeline (Jenkins)                             |
+| 2025-08-27 | `3c8e91b8fe` | Update (Jenkins)                                          |
+| 2025-08-27 | `9ecbd4f852` | Jenkins updates (clean)                                   |
+| 2025-09-18 | `3f430b26de` | PAS-400: Block reactions on PAS Announcements             |
+| 2025-09-18 | `fcf72a72da` | Update build-release                                      |
+| 2026-02-09 | `9b00488562` | PAS-447: Block mobile access (nginx parsing)              |
+| 2026-05-05 | `2aa2996d47` | Fix mobile users tool                                     |
+| 2026-08-28 | `aefe2c7d20` | Add BlockClientsMiddleware                                |
+| 2026-08-28 | `eefdbb45c7` | Merge PR #97                                              |
+| 2026-08-28 | `f871e7a405` | Remove dead nginx log parsing                             |
+| 2026-08-28 | `f0a7bb4537` | Merge PR #98                                              |
 
 ---
 

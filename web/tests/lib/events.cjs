@@ -158,7 +158,9 @@ exports.fixtures = {
             rendered_description: "<p>Channels for frontend discussions</p>",
             date_created: 1681662420,
             creator_id: 10,
+            order: 1,
             is_archived: false,
+            parent_id: null,
         },
     },
 

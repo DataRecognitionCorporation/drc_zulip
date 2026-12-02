@@ -25,9 +25,7 @@ def parse_auto_channel_folder_path(name: str) -> list[str] | None:
     return segments[:-1]
 
 
-def backfill_auto_channel_folders(
-    apps: StateApps, schema_editor: BaseDatabaseSchemaEditor
-) -> None:
+def backfill_auto_channel_folders(apps: StateApps, schema_editor: BaseDatabaseSchemaEditor) -> None:
     """Retroactively organize existing channels into auto-built folder trees.
 
     The name-based auto-foldering feature (PAS-484) only runs on channel
@@ -44,9 +42,9 @@ def backfill_auto_channel_folders(
     # Only active channels without a folder are candidates; a channel already
     # placed in a folder (manually or by the live auto-folder code) is left
     # alone. Order by id so folder `order` values are assigned deterministically.
-    candidate_streams = Stream.objects.filter(
-        deactivated=False, folder__isnull=True
-    ).order_by("realm_id", "id")
+    candidate_streams = Stream.objects.filter(deactivated=False, folder__isnull=True).order_by(
+        "realm_id", "id"
+    )
 
     # Per-realm cache of (realm id, lowercased folder name, parent id or None)
     # -> folder, so sibling channels reuse the same folder within this run.
@@ -91,6 +89,7 @@ def backfill_auto_channel_folders(
         parent: Any | None = None
         for folder_name in folder_path:
             parent = get_or_create_folder(stream.realm_id, folder_name, parent)
+        assert parent is not None
 
         stream.folder = parent
         stream.save(update_fields=["folder"])

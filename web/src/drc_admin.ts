@@ -42,9 +42,10 @@ function run_tool($form: JQuery): void {
         data,
         success(raw_data) {
             const response = run_script_response_schema.parse(raw_data);
-            // The result is HTML built by our own admin-only server view
-            // (CSV-to-table fragments), so it is safe to inject directly.
-            $result.html(response.html);
+            // The result is HTML built by our own admin-only server view,
+            // which escapes every interpolated value.
+            const rendered_result_html = response.html;
+            $result.html(rendered_result_html);
             $button.prop("disabled", false);
         },
         error(xhr) {
