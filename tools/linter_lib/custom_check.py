@@ -732,6 +732,8 @@ html_rules: list["Rule"] = [
             "web/templates/dialog_change_password.hbs",
             # background image property is dynamically generated
             "web/templates/user_profile_modal.hbs",
+            # Folder indentation depth is dynamically generated
+            "web/templates/stream_list_section_container.hbs",
             # Miscellaneous violations to be cleaned up
             "web/templates/confirm_dialog/confirm_subscription_invites_warning.hbs",
             "templates/zerver/reset_confirm.html",
