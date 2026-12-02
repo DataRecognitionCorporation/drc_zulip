@@ -1964,7 +1964,7 @@ def do_change_stream_group_based_setting(
 # Not durable: normally the outermost action for a folder change, but also
 # called from do_rename_stream when a rename matches the auto-folder naming
 # convention, where a nested durable block is disallowed.
-@transaction.atomic
+@transaction.atomic(savepoint=False)
 def do_change_stream_folder(
     stream: Stream, folder: ChannelFolder | None, *, acting_user: UserProfile
 ) -> None:
