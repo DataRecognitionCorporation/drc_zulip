@@ -331,9 +331,9 @@ def get_conversation(request: HttpRequest) -> str:
             "email_body": "Please see attached for report.",
         }
         send_report([email], context, request, csvfile.getvalue(), csv_file_name)
-        output = f"Conversation has been sent to {email}"
+        output = f"Conversation has been sent to {escape(email)}"
     else:
-        output = f"No conversation between {email_1} and {email_2} between dates {start_date} and {end_date}."
+        output = f"No conversation between {escape(email_1 or '')} and {escape(email_2 or '')} between dates {escape(start_date or '')} and {escape(end_date or '')}."
 
     return output
 
@@ -379,9 +379,9 @@ def get_user_messages(request: HttpRequest) -> str:
             "email_body": "Please see attached for report.",
         }
         send_report([email], context, request, csvfile.getvalue(), csv_file_name)
-        output = f"Messages have been sent to {email}"
+        output = f"Messages have been sent to {escape(email)}"
     else:
-        output = f"No messages found for user {email_1}."
+        output = f"No messages found for user {escape(email_1 or '')}."
 
     return output
 
@@ -419,9 +419,9 @@ def get_stream_messages(request: HttpRequest) -> str:
             "email_body": "Please see attached for report.",
         }
         send_report([email], context, request, csvfile.getvalue(), csv_file_name)
-        output = f"Messages have been sent to {email}"
+        output = f"Messages have been sent to {escape(email)}"
     else:
-        output = f"No messages found for stream {stream_name}."
+        output = f"No messages found for stream {escape(stream_name or '')}."
 
     return output
 
@@ -449,7 +449,7 @@ def get_user_subscriptions(request: HttpRequest) -> str:
         csvfile = results_as_csv(results)
         output = csv_to_html_table(csvfile.getvalue())
     else:
-        output = f"No subscriptions found for {email_1}."
+        output = f"No subscriptions found for {escape(email_1 or '')}."
 
     return output
 
