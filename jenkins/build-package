@@ -35,11 +35,16 @@ def has_failures = false
 // summarized in the GitHub check.
 @Field Map suiteResults = [:]
 
+// Tag of the drc/jenkins/zulip-ci image, which jenkins/ci/Jenkinsfile builds
+// with this branch's dependencies preinstalled. Not "latest", which is the
+// drc_9.2.x image.
+@Field final String ZULIP_CI_IMAGE_VERSION = '12.3'
+
 pipeline {
   agent {
     kubernetes(
       drc_k8_agent(templates: [
-        [name: 'zulip-ci', isDefault: true]
+        [name: 'zulip-ci', isDefault: true, config: [version: ZULIP_CI_IMAGE_VERSION]]
       ])
     )
   }
@@ -300,7 +305,7 @@ String shellSetup() {
 
 void runPod(Map pod) {
   drc_k8_node(templates: [
-    [name: 'zulip-ci', isDefault: true, config: [cpu: pod.cpu, memory: pod.memory]]
+    [name: 'zulip-ci', isDefault: true, config: [cpu: pod.cpu, memory: pod.memory, version: ZULIP_CI_IMAGE_VERSION]]
   ]) {
     checkout scm
     try {
