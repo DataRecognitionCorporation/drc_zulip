@@ -1,0 +1,274 @@
+#!/usr/bin/env groovy
+
+// Run Zulip's test suite against a branch or pull request and report it as the
+// "Zulip Test Suite" GitHub check, so a dependency update (for example from
+// Dependabot) shows whether it breaks the application before anyone merges it.
+//
+// This replaces upstream's .github/workflows/zulip-ci.yml, which cannot run
+// here: the organization's no-actions-fork policy blocks workflow runs on
+// forks. The suites mirror that workflow and tools/test-all, so when merging
+// upstream, compare them and update the suites below to match. Differences
+// from upstream: only the OS of the zulip-ci image is tested rather than the
+// whole distro matrix, and coverage thresholds are not enforced (they do not
+// detect dependency breakage, and make the node tests run serially).
+//
+// Tests only: nothing is published or deployed. The multibranch job running
+// this (script path jenkins/test-suite) is configured outside this repo like
+// zulip-build-package, except that it must skip the default "Jenkins" GitHub
+// check so that CHECK_NAME below is the only check it publishes.
+
+import groovy.transform.Field
+
+@Library('DRC_Global_Pipeline_Libraries') _
+
+// "<pod>: <suite>" -> [status, seconds], recorded as suites finish and
+// summarized in the GitHub check.
+@Field Map suiteResults = [:]
+
+pipeline {
+  agent {
+    kubernetes(
+      drc_k8_agent(templates: [[name: 'generic', isDefault: true]])
+    )
+  }
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
+    ansiColor('xterm')
+    timeout(time: 3, unit: 'HOURS')
+  }
+
+  environment {
+    CHECK_NAME = 'Zulip Test Suite'
+    // tools/lib/provision.py only starts the local database and message queue
+    // services when this is set, as on GitHub Actions. A failing Puppeteer run
+    // then points to a GitHub artifact step; its screenshots are archived on
+    // the Jenkins build instead.
+    GITHUB_ACTIONS = 'true'
+  }
+
+  stages {
+    stage('Prepare') {
+      steps {
+        script {
+          publishChecks(name: env.CHECK_NAME, status: 'IN_PROGRESS', conclusion: 'NONE',
+            title: 'Running tests', detailsURL: "${env.BUILD_URL}console")
+          env.CHECK_STARTED = 'true'
+        }
+      }
+    }
+    // Each pod provisions its own checkout and runs its suites in order.
+    stage('Test Suites') {
+      steps {
+        script {
+          Map branches = [:]
+          for (Map pod : testPods()) {
+            Map branchPod = pod
+            branches[pod.name] = { runPod(branchPod) }
+          }
+          parallel branches
+        }
+      }
+    }
+  }
+  post {
+    always {
+      script {
+        finishTestSuite()
+      }
+    }
+  }
+}
+
+List<Map> testPods() {
+  return [backendPod(), frontendPod()]
+}
+
+Map backendPod() {
+  String cpu = '6'
+  return [
+    name: 'Backend',
+    cpu: cpu,
+    memory: '12Gi',
+    suites: [
+      provisionSuite(),
+      venvSuite('Tools tests', './tools/test-tools'),
+      venvSuite('Codespell', './tools/run-codespell'),
+      venvSuite('Backend lint', '''
+        echo "Test suite is running under $(python --version)."
+        # gitlint is skipped, as upstream does, because it is flaky.
+        ./tools/lint --groups=backend --skip=gitlint,mypy
+      '''),
+      venvSuite('Backend tests', "./tools/test-backend --parallel=${cpu} --include-webhooks --include-transaction-tests --ban-console-output"),
+      venvSuite('Mypy', '''
+        ./tools/run-mypy --version
+        ./tools/run-mypy
+      '''),
+      venvSuite('Lockfile check', 'env -u PYTHONDEVMODE -u PYTHONWARNINGS uv lock --check'),
+      venvSuite('Migrations', './tools/test-migrations'),
+      venvSuite('Repository checks', '''
+        ./tools/setup/optimize-svg --check
+        ./tools/setup/generate_integration_bots_avatars.py --check-missing
+        ./tools/ci/check-executables
+      '''),
+      venvSuite('Database compatibility', '''
+        # This check must not rely on static/generated, which might not be up
+        # to date at that point in upgrade-zulip-stage-2. Restore the
+        # permissions even on failure, since later suites still run.
+        trap 'chmod 755 static/generated web/generated' EXIT
+        chmod 000 static/generated web/generated
+        ./scripts/lib/check-database-compatibility
+      '''),
+      untrackedFilesSuite(),
+      [name: 'Dev database build', command: './tools/ci/setup-backend'],
+    ],
+  ]
+}
+
+Map frontendPod() {
+  return [
+    name: 'Frontend and docs',
+    cpu: '4',
+    memory: '12Gi',
+    artifacts: 'var/puppeteer/**',
+    suites: [
+      provisionSuite(),
+      venvSuite('Help center build', './tools/build-help-center'),
+      venvSuite('Documentation tests', '''
+        # Only links we control are tested, to avoid flakes from external sites.
+        ./tools/test-documentation --skip-external-links
+        ./tools/test-help-documentation --skip-external-links --help-center
+      '''),
+      venvSuite('API tests', './tools/test-api'),
+      venvSuite('Node tests', './tools/test-js-with-node'),
+      venvSuite('Frontend lint', './tools/lint --groups=frontend --skip=gitlint'),
+      venvSuite('Schemas', './tools/check-schemas'),
+      venvSuite('Capitalization and i18n', '''
+        ./manage.py makemessages --locale en
+        ./tools/check-capitalization --no-generate
+        ./tools/check-frontend-i18n --no-generate
+      '''),
+      [name: 'Astro check', command: 'pnpm run --filter=starlight_help check'],
+      venvSuite('Puppeteer tests', './tools/test-js-with-puppeteer'),
+      [name: 'pnpm dedupe', command: 'pnpm dedupe --check'],
+      untrackedFilesSuite(),
+    ],
+  ]
+}
+
+// Nothing else can run in a pod whose provisioning failed, so it stops there.
+Map provisionSuite() {
+  return [name: 'Provision', command: './tools/ci/setup-backend --skip-dev-db-build', stopOnFailure: true]
+}
+
+// Upstream activates the virtualenv before every step after provisioning.
+Map venvSuite(String name, String commands) {
+  return [name: name, command: 'source tools/ci/activate-venv\n' + commands]
+}
+
+// Finds files that provisioning or the test suites created without them being
+// committed or git-ignored.
+Map untrackedFilesSuite() {
+  return [name: 'Untracked files', command: '''
+    untracked="$(git ls-files --exclude-standard --others)"
+    if [ -n "$untracked" ]; then
+      echo "Error: untracked files:" >&2
+      echo "$untracked" >&2
+      exit 1
+    fi
+  ''']
+}
+
+// Runs before every suite: a failing command fails the suite, and HOME is the
+// passwd entry's home directory, as upstream's zulip-ci.yml sets it
+// (HOME: /home/github/). libpq finds ~/.pgpass through the passwd entry, while
+// tools/setup/postgresql-init-dev-db writes it to $HOME.
+String shellSetup() {
+  return '''#!/bin/bash
+    set -eo pipefail
+    HOME="$(getent passwd "$(id -u)" | cut -d: -f6 || true)"
+    [ -n "$HOME" ] || { echo "No home directory in the passwd entry for uid $(id -u)." >&2; exit 1; }
+    export HOME
+    set -x
+  '''
+}
+
+void runPod(Map pod) {
+  drc_k8_node(templates: [
+    [name: 'zulip-ci', isDefault: true, config: [cpu: pod.cpu, memory: pod.memory]]
+  ]) {
+    checkout scm
+    try {
+      for (Map suite : pod.suites) {
+        runSuite(pod.name, suite)
+      }
+    } finally {
+      if (pod.artifacts) {
+        archiveArtifacts artifacts: pod.artifacts, allowEmptyArchive: true
+      }
+    }
+  }
+}
+
+// Later suites still run after a failure so that one run reports every broken
+// suite, unless the failed suite is one the rest of the pod depends on.
+void runSuite(String podName, Map suite) {
+  String key = suiteKey(podName, suite.name)
+  stage(key) {
+    long started = System.currentTimeMillis()
+    String status = 'Interrupted'
+    try {
+      int exitCode = sh(label: suite.name, script: shellSetup() + suite.command, returnStatus: true)
+      status = exitCode == 0 ? 'Passed' : 'Failed'
+      if (exitCode != 0) {
+        if (suite.stopOnFailure) {
+          error("${suite.name} failed with exit code ${exitCode}.")
+        }
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          error("${suite.name} failed with exit code ${exitCode}.")
+        }
+      }
+    } finally {
+      suiteResults[key] = [status: status, seconds: Math.floorDiv(System.currentTimeMillis() - started, 1000L)]
+    }
+  }
+}
+
+void finishTestSuite() {
+  if (!env.CHECK_STARTED) {
+    echo 'Skipping GitHub check: preparation did not complete, so no suites were started.'
+    return
+  }
+
+  String result = currentBuild.currentResult
+  String conclusion = 'FAILURE'
+  String title = 'Tests failed'
+  if (result == 'SUCCESS') {
+    conclusion = 'SUCCESS'
+    title = 'All tests passed'
+  } else if (result == 'ABORTED') {
+    conclusion = 'CANCELED'
+    title = 'Tests aborted'
+  }
+  List<String> summary = ['| Pod | Suite | Result | Duration |', '| --- | --- | --- | --- |']
+  for (Map pod : testPods()) {
+    for (Map suite : pod.suites) {
+      Map outcome = suiteResults[suiteKey(pod.name, suite.name)]
+      String status = outcome ? outcome.status : 'Not run'
+      String duration = outcome ? formatDuration(outcome.seconds) : '-'
+      String marked = status == 'Passed' ? status : "**${status}**"
+      summary << "| ${pod.name} | ${suite.name} | ${marked} | ${duration} |"
+    }
+  }
+  summary += ['', "Build result: `${result}`."]
+  publishChecks(name: env.CHECK_NAME, conclusion: conclusion, title: title,
+    summary: summary.join('\n'), detailsURL: "${env.BUILD_URL}console")
+}
+
+String suiteKey(String podName, String suiteName) {
+  return podName + ': ' + suiteName
+}
+
+String formatDuration(long seconds) {
+  return "${Math.floorDiv(seconds, 60L)}m ${Math.floorMod(seconds, 60L)}s"
+}
