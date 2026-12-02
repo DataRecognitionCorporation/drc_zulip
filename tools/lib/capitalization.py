@@ -17,6 +17,7 @@ IGNORED_PHRASES = [
     r"Apple Silicon",
     r"Botserver",
     r"Cookie Bot",
+    r"CSV",
     r"DevAuthBackend",
     r"DSN",
     r"Esc",
@@ -216,6 +217,10 @@ IGNORED_PHRASES = [
     r"strikethrough",
     r"support team",
     r"topic name",
+    # Used in the DRC admin tools modal.
+    r"Email A",
+    r"Email B",
+    r"Send results to",
 ]
 
 # Sort regexes in descending order of their lengths. As a result, the
