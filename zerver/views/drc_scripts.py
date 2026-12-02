@@ -85,13 +85,13 @@ def dictfetchall(cursor: CursorWrapper) -> list[dict[str, Any]]:
 
 
 def csv_to_html_table(
-    csv_string: str, delimeter: str = DELIMITER, header_width: Sequence[int] = []
+    csv_string: str, delimiter: str = DELIMITER, header_width: Sequence[int] = []
 ) -> str:
     # Split the CSV string into rows
     rows = csv_string.splitlines()
 
     # Extract the headers (first row)
-    headers = rows[0].split(delimeter)
+    headers = rows[0].split(delimiter)
 
     # Start HTML table
     html = '<table border="1" style="border-collapse: collapse; width: 100%;">'
@@ -111,7 +111,7 @@ def csv_to_html_table(
     # Add data rows
     for row in rows[1:]:
         html += "<tr>"
-        cells = row.split(delimeter)
+        cells = row.split(delimiter)
         for cell in cells:
             html += f"<td>{escape(cell)}</td>"
         html += "</tr>"
