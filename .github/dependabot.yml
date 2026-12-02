@@ -1,0 +1,53 @@
+# Dependabot version and security updates for drc_zulip.
+#
+# Every Dependabot pull request is validated by the "Zulip Test Suite" check,
+# which runs the full test suite in Jenkins (jenkins/build-package) and deploys
+# the update to dev only if every suite passes. GitHub Actions cannot run on
+# this fork, so there is no github-actions ecosystem.
+#
+# Minor and patch updates are grouped to keep the number of full test runs
+# down. Major updates stay one pull request per dependency so a breaking
+# release is easy to attribute and cannot block the safe updates.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    # Skip releases that are less than three days old, which are the most
+    # likely to be yanked or compromised. Security updates ignore this.
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    groups:
+      python-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      python-security-minor-patch:
+        applies-to: "security-updates"
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # starlight_help is a pnpm workspace package sharing the root pnpm-lock.yaml,
+  # so both directories are updated together.
+  - package-ecosystem: "npm"
+    directories:
+      - "/"
+      - "/starlight_help"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      npm-security-minor-patch:
+        applies-to: "security-updates"
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
