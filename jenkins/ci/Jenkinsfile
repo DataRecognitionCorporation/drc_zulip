@@ -5,12 +5,17 @@
 //
 // This Jenkinsfile lives in the drc_zulip application repo so the ci-container
 // job can discover it per branch and build the checked-out revision in place.
-// The build definition is tools/ci/Dockerfile in this same checkout.
+// The image is upstream's tools/ci/Dockerfile with jenkins/ci/Dockerfile
+// layered on top, which pre-installs what tools/provision downloads.
 //
 // Versioning (12.x): the upstream tools/ci/Dockerfile carries no DRC version
 // label, so the image version is derived from the repo's version.py
 // (ZULIP_VERSION, e.g. "12.3") as <major>.<minor>.<BUILD_NUMBER>, rather than
 // from a docker-inspect label as the 9.x pipeline did.
+//
+// It is published as <major>.<minor>.<BUILD_NUMBER>, <major>.<minor>, and
+// <major>, but never as latest: drc_9.2.x builds still use the latest image,
+// which zulip/zulip-ci-container builds from that branch.
 
 @Library('DRC_Global_Pipeline_Libraries') _
 
@@ -149,14 +154,21 @@ void getAWSConfig() {
 
 void dockerBuild(){
   script {
+    // Runs in tools/ci; the second build's context is the repository root.
     sh '''
       docker info
       docker build \
         --progress plain \
         --file Dockerfile \
-        --tag local-build \
+        --tag zulip-ci-base \
         --build-arg=BASE_IMAGE=ubuntu:22.04 \
         .
+      docker build \
+        --progress plain \
+        --file ../../jenkins/ci/Dockerfile \
+        --tag local-build \
+        --build-arg=BASE_IMAGE=zulip-ci-base \
+        ../..
       docker images
     '''
     println "Build version = ${VERSION}"
@@ -209,11 +221,6 @@ void deployManifest(){
         ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
       docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:${VERSION}
       docker manifest push ${ecr_repository}/${CONTAINER_NAME}:${VERSION}
-
-      docker manifest create ${ecr_repository}/${CONTAINER_NAME}:latest \
-        ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
-      docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:latest
-      docker manifest push ${ecr_repository}/${CONTAINER_NAME}:latest
 
       docker manifest create ${ecr_repository}/${CONTAINER_NAME}:${major}  \
         ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64

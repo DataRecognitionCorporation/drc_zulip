@@ -1,0 +1,3 @@
+# jenkins/ci/Jenkinsfile writes registry credentials next to tools/ci/Dockerfile.
+tools/ci/aws_account
+tools/ci/docker.password
