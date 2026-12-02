@@ -14,8 +14,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "10:00"
+      day: "thursday"
+      time: "07:00"
     # Skip releases that are less than three days old, which are the most
     # likely to be yanked or compromised. Security updates ignore this.
     cooldown:
@@ -38,8 +38,8 @@ updates:
       - "/starlight_help"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "10:00"
+      day: "thursday"
+      time: "07:00"
     cooldown:
       default-days: 3
     open-pull-requests-limit: 3
