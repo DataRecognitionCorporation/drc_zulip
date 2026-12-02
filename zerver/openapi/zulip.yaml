@@ -6621,6 +6621,7 @@ paths:
                                       "order": 1,
                                       "id": 2,
                                       "is_archived": false,
+                                      "parent_id": null,
                                     },
                                   "id": 0,
                                 }
@@ -17345,6 +17346,16 @@ paths:
                   type: boolean
                   default: false
                   example: false
+                bulk_import_users:
+                  description: |
+                    Whether to create user accounts directly instead of sending
+                    invitations. When `true`, each line of `invitee_emails` must
+                    contain a last name, first name, and email address, separated
+                    by commas. Accounts are created, or deactivated accounts
+                    reactivated, without sending any invitation or welcome emails.
+                  type: boolean
+                  default: false
+                  example: false
                 notify_referrer_on_join:
                   description: |
                     A boolean indicating whether the referrer would like to receive a
@@ -26435,6 +26446,12 @@ paths:
                     folder is desired.
                   type: string
                   example: Channels for marketing.
+                parent_id:
+                  description: |
+                    The ID of the parent channel folder, for creating a nested
+                    channel folder. Omit to create a top-level channel folder.
+                  type: integer
+                  example: 1
               required:
                 - name
       responses:
@@ -26657,6 +26674,16 @@ paths:
                     Whether to archive or unarchive the channel folder.
                   type: boolean
                   example: true
+                parent_id:
+                  description: |
+                    The ID of the channel folder's new parent folder, or `null`
+                    to make it a top-level channel folder.
+                  type: integer
+                  nullable: true
+                  example: 1
+            encoding:
+              parent_id:
+                contentType: application/json
       responses:
         "200":
           $ref: "#/components/responses/SimpleSuccess"
