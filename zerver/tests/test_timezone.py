@@ -36,6 +36,9 @@ class TimeZoneTest(ZulipTestCase):
         ]
         extra = {*common_timezones.items(), *ambiguous_abbrevs}
         extra -= {("MET", +3600), ("MEST", +7200)}  # Removed in tzdata 2024b
+        # Cuba stays on daylight time through winter 2026-27 (tzdata
+        # 2026f), so Cuba Standard Time may not appear on either sampled date.
+        extra -= {("CST", -18000.0)}
         for name in zoneinfo.available_timezones():
             tz = zoneinfo.ZoneInfo(name)
             for date in dates:
