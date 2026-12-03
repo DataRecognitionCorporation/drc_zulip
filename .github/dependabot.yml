@@ -17,7 +17,7 @@ updates:
     schedule:
       interval: "weekly"
       day: "thursday"
-      time: "21:18"
+      time: "07:00"
     # Skip releases that are less than three days old, which are the most
     # likely to be yanked or compromised. Security updates ignore this.
     cooldown:
@@ -41,7 +41,7 @@ updates:
     schedule:
       interval: "weekly"
       day: "thursday"
-      time: "21:18"
+      time: "07:00"
     cooldown:
       default-days: 3
     open-pull-requests-limit: 3
