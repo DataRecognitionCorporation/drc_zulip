@@ -3,19 +3,23 @@
 // Build the drc/jenkins/zulip-ci base image used by the Zulip CI jobs and push
 // it to ECR (amd64 image + multi-arch manifest tags).
 //
-// This Jenkinsfile lives in the drc_zulip application repo so the ci-container
-// job can discover it per branch and build the checked-out revision in place.
-// The image is upstream's tools/ci/Dockerfile with jenkins/ci/Dockerfile
-// layered on top, which pre-installs what tools/provision downloads.
+// This Jenkinsfile lives in the drc_zulip application repo so the
+// zulip-ci-container multibranch job can discover it per branch and build the
+// checked-out revision in place. The image is upstream's tools/ci/Dockerfile
+// with jenkins/ci/Dockerfile layered on top, which pre-installs what
+// tools/provision downloads.
 //
-// Versioning (12.x): the upstream tools/ci/Dockerfile carries no DRC version
-// label, so the image version is derived from the repo's version.py
-// (ZULIP_VERSION, e.g. "12.3") as <major>.<minor>.<BUILD_NUMBER>, rather than
-// from a docker-inspect label as the 9.x pipeline did.
+// To support a new Zulip version, create its drc_<major>.<minor>.x branch from
+// the previous one. Its image is published without touching the other
+// versions' images.
 //
-// It is published as <major>.<minor>.<BUILD_NUMBER>, <major>.<minor>, and
-// <major>, but never as latest: drc_9.2.x builds still use the latest image,
-// which zulip/zulip-ci-container builds from that branch.
+// Versioning: the image version is derived from the repo's version.py
+// (ZULIP_VERSION, e.g. "12.3") as <major>.<minor>.<BUILD_NUMBER>. It is
+// published as <major>.<minor>.<BUILD_NUMBER>, <major>.<minor>, and <major>.
+// The jobs that test and build a version pin the <major>.<minor> tag, so they
+// are unaffected by builds of other versions.
+//
+// The highest drc_<major>.<minor>.x branch also publishes "latest".
 
 @Library('DRC_Global_Pipeline_Libraries') _
 
@@ -54,6 +58,12 @@ pipeline{
     stage('Version') {
       steps {
         script {
+          // Every build publishes version tags, so only release branches
+          // may build; never pull requests or feature branches.
+          if (!(env.BRANCH_NAME ==~ /drc_\d+\.\d+\.x/)) {
+            error("Refusing to publish the CI image from '${env.BRANCH_NAME}'")
+          }
+
           // Derive the image version from the upstream version.py in the
           // checked-out source: ZULIP_VERSION = "<major>.<minor>". Use a shell
           // step so no non-serializable regex Matcher is held across the CPS
@@ -68,6 +78,20 @@ pipeline{
           def (major, minor) = zulipVersion.tokenize('.')
           VERSION = "${major}.${minor}.${BUILD_NUMBER}"
           println "Zulip version = ${zulipVersion}; image version = ${VERSION}"
+
+          // Branch names sort by version: "drc_9.2.x" is below "drc_12.3.x".
+          // This runs as root in the Alpine dind container, which has no
+          // bash and does not own the checkout.
+          def latestBranch = sh(
+            returnStdout: true,
+            script: '''
+              set -e
+              heads="$(git -c safe.directory="$PWD" ls-remote --heads origin 'drc_*')"
+              echo "$heads" | sed 's|.*refs/heads/||' | grep -E '^drc_[0-9]+\\.[0-9]+\\.x$' | sort -V | tail -n1
+            '''
+          ).trim()
+          env.PUBLISH_LATEST = (env.BRANCH_NAME == latestBranch).toString()
+          println "Latest branch = ${latestBranch}; publish latest = ${env.PUBLISH_LATEST}"
         }
       }
     }
@@ -134,7 +158,6 @@ pipeline{
                 aws_account = jsonData.aws_account_number
               }
               drc_assumeRole(accountNumber: aws_account, region: "us-east-2") {
-                dockerTag()
                 deployManifest()
               }
             }
@@ -188,51 +211,25 @@ void pushContainer(label) {
   }
 }
 
-void dockerTag(){
-  script {
-  release_name = CONTAINER_NAME + '/container/v' + VERSION
-    ansiColor('xterm') {
-      sh 'apk add --upgrade curl'
-        withEnv(["PATH=./node_modules/.bin/:${env.PATH}"]) {
-          withCredentials([usernamePassword(credentialsId: '45ee37ec-f327-4ffd-84bb-c155c86087d1', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GITHUB_ACCESS_TOKEN')]) {
-          // tag as release in github
-          def releasePost = sh(script: """curl -s -X POST -H "Authorization: token ${GITHUB_ACCESS_TOKEN}" -H "Accept: application/vnd.github.v3+json" -d '{"tag_name":"${release_name}", "target_commitish": "${env.BRANCH_NAME}"}' 'https://api.github.com/repos/DataRecognitionCorporation/jenkins-kubernetes/releases'""", returnStatus: true)
-          if (releasePost == 0) {
-            // generate release notes
-            def notesPost = sh(script: """curl -s -X POST -H "Authorization: token ${GITHUB_ACCESS_TOKEN}" -H "Accept: application/vnd.github.v3+json" -d '{"tag_name":"${release_name}"}' 'https://api.github.com/repos/DataRecognitionCorporation/jenkins-kubernetes/releases/generate-notes'""", returnStatus: true)
-          } else {
-            error("Failed to tag release: ${release_name}, branch: ${env.BRANCH_NAME}")
-          }
-        }
-      }
-    }
-  }
-}
-
 void deployManifest(){
   script{
     def (major, minor, bld) = VERSION.tokenize('.')
     def ecr_repository = sh(returnStdout: true, script: "echo \$(cat aws_account).dkr.ecr.${env.AWS_DEFAULT_REGION}.amazonaws.com").trim()
 
+    List<String> tags = [VERSION, "${major}.${minor}", major]
+    if (env.PUBLISH_LATEST == 'true') {
+      tags << 'latest'
+    }
+
     sh """
       cat docker.password | docker login --username AWS --password-stdin ${ecr_repository}
 
-      docker manifest create ${ecr_repository}/${CONTAINER_NAME}:${VERSION} \
-        ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
-      docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:${VERSION}
-      docker manifest push ${ecr_repository}/${CONTAINER_NAME}:${VERSION}
-
-      docker manifest create ${ecr_repository}/${CONTAINER_NAME}:${major}  \
-        ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
-
-      docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:${major}
-      docker manifest push ${ecr_repository}/${CONTAINER_NAME}:${major}
-
-      docker manifest create ${ecr_repository}/${CONTAINER_NAME}:${major}.${minor}  \
-        ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
-
-      docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:${major}.${minor}
-      docker manifest push ${ecr_repository}/${CONTAINER_NAME}:${major}.${minor}
+      for tag in ${tags.join(' ')}; do
+        docker manifest create ${ecr_repository}/${CONTAINER_NAME}:\$tag \
+          ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
+        docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:\$tag
+        docker manifest push ${ecr_repository}/${CONTAINER_NAME}:\$tag
+      done
     """
   }
 }
