@@ -11,11 +11,13 @@
 // source branch -- whatever branch or PR triggered the build is what gets
 // built.
 //
-// Nothing is published or deployed unless every test suite passes, so a
-// change -- including a Dependabot dependency update -- reaches dev only if it
-// does not break the application. The results are reported as the "Zulip Test
-// Suite" GitHub check. The test suites are defined in
-// jenkins/test-suite.groovy.
+// Nothing is published or deployed unless every test suite passes. The results
+// are reported as the "Zulip Test Suite" GitHub check. The test suites are
+// defined in jenkins/test-suite.groovy.
+//
+// Pull requests labeled "dependencies", as Dependabot labels its updates, are
+// only tested, by the zulip-test job (jenkins/test); this job's label filter
+// excludes them, so they are never deployed.
 
 import groovy.transform.Field
 
@@ -24,8 +26,8 @@ import groovy.transform.Field
 def has_failures = false
 
 // Tag of the drc/jenkins/zulip-ci image, which jenkins/ci/Jenkinsfile builds
-// with this branch's dependencies preinstalled. Not "latest", which is the
-// drc_9.2.x image.
+// with this branch's dependencies preinstalled. Pinned, as in jenkins/test,
+// rather than "latest", which follows the newest Zulip version.
 @Field final String ZULIP_CI_IMAGE_VERSION = '12.3'
 
 // Loaded by the Tests stage.
@@ -65,7 +67,8 @@ pipeline {
           steps {
             script {
               testSuite = loadTestSuite()
-              testSuite.run(ZULIP_CI_IMAGE_VERSION)
+              // The Package stage builds the production tarball.
+              testSuite.run(ZULIP_CI_IMAGE_VERSION, [])
               // Failed suites only mark the build as failed, so stop here to
               // skip publishing and deploying.
               if (!testSuite.allSuitesPassed()) {
@@ -140,6 +143,9 @@ pipeline {
       }
     }
     stage('Publish Package') {
+      when {
+        expression { !isDependencyUpdate() }
+      }
       steps {
         dir("${WORKSPACE}"){
           script {
@@ -159,6 +165,7 @@ pipeline {
         allOf {
           changeRequest target: 'drc_12.3.x'
           expression { !env.CHANGE_FORK }
+          expression { !isDependencyUpdate() }
         }
       }
       steps {
@@ -184,4 +191,19 @@ def loadTestSuite() {
   String path = "${env.WORKSPACE_TMP}/test-suite.groovy"
   writeFile file: path, text: readTrusted('jenkins/test-suite.groovy')
   return load(path)
+}
+
+// Dependabot labels a pull request just after opening it, so a build of a
+// dependency update can start here before the label filter moves it to the
+// zulip-test job. Checked when publishing and deploying, after the tests.
+boolean isDependencyUpdate() {
+  if (!env.CHANGE_ID) {
+    return false
+  }
+  for (String label : pullRequest.labels) {
+    if (label == 'dependencies') {
+      return true
+    }
+  }
+  return false
 }

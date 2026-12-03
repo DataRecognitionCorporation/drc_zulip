@@ -1,6 +1,6 @@
-// The Zulip test suites, run by jenkins/build-package, which loads this file
-// and calls run(), then finish() to report the results as the "Zulip Test
-// Suite" GitHub check.
+// The Zulip test suites, run by jenkins/build-package and jenkins/test, which
+// load this file and call run(), then finish() to report the results as the
+// "Zulip Test Suite" GitHub check.
 //
 // The test suites replace upstream's .github/workflows/zulip-ci.yml, which
 // cannot run here: the organization's no-actions-fork policy blocks workflow
@@ -22,8 +22,12 @@ import groovy.transform.Field
 // Tag of the drc/jenkins/zulip-ci image that the test pods run.
 @Field String ciImageVersion
 
-void run(String imageVersion) {
+// The caller's own suites, which run on its agent, in its checkout.
+@Field List<Map> agentGroups = []
+
+void run(String imageVersion, List<Map> callerGroups) {
   ciImageVersion = imageVersion
+  agentGroups = callerGroups
   publishChecks(name: CHECK_NAME, status: 'IN_PROGRESS', conclusion: 'NONE',
     title: 'Running tests', detailsURL: "${env.BUILD_URL}console")
   env.CHECK_STARTED = 'true'
@@ -33,11 +37,20 @@ void run(String imageVersion) {
     Map branchPod = pod
     branches[pod.name] = { runPod(branchPod) }
   }
+  for (Map group : agentGroups) {
+    Map branchGroup = group
+    branches[group.name] = { runSuites(branchGroup) }
+  }
   parallel branches
 }
 
 List<Map> testPods() {
   return [backendPod(), frontendPod()]
+}
+
+// Every suite reported in the GitHub check.
+List<Map> suiteGroups() {
+  return testPods() + agentGroups
 }
 
 Map backendPod() {
@@ -148,14 +161,18 @@ void runPod(Map pod) {
   ]) {
     checkout scm
     try {
-      for (Map suite : pod.suites) {
-        runSuite(pod.name, suite)
-      }
+      runSuites(pod)
     } finally {
       if (pod.artifacts) {
         archiveArtifacts artifacts: pod.artifacts, allowEmptyArchive: true
       }
     }
+  }
+}
+
+void runSuites(Map group) {
+  for (Map suite : group.suites) {
+    runSuite(group.name, suite)
   }
 }
 
@@ -184,9 +201,9 @@ void runSuite(String podName, Map suite) {
 }
 
 boolean allSuitesPassed() {
-  for (Map pod : testPods()) {
-    for (Map suite : pod.suites) {
-      Map outcome = suiteResults[suiteKey(pod.name, suite.name)]
+  for (Map group : suiteGroups()) {
+    for (Map suite : group.suites) {
+      Map outcome = suiteResults[suiteKey(group.name, suite.name)]
       if (!outcome || outcome.status != 'Passed') {
         return false
       }
@@ -195,8 +212,8 @@ boolean allSuitesPassed() {
   return true
 }
 
-// The check reports only the test suites; the package build and deploy are
-// reported by the build result.
+// The check reports only these suites; jenkins/build-package's package build
+// and deploy are reported by the build result.
 void finish() {
   if (!env.CHECK_STARTED) {
     echo 'Skipping GitHub check: the tests did not start.'
@@ -213,13 +230,13 @@ void finish() {
     title = 'Tests aborted'
   }
   List<String> summary = ['| Pod | Suite | Result | Duration |', '| --- | --- | --- | --- |']
-  for (Map pod : testPods()) {
-    for (Map suite : pod.suites) {
-      Map outcome = suiteResults[suiteKey(pod.name, suite.name)]
+  for (Map group : suiteGroups()) {
+    for (Map suite : group.suites) {
+      Map outcome = suiteResults[suiteKey(group.name, suite.name)]
       String status = outcome ? outcome.status : 'Not run'
       String duration = outcome ? formatDuration(outcome.seconds) : '-'
       String marked = status == 'Passed' ? status : "**${status}**"
-      summary << "| ${pod.name} | ${suite.name} | ${marked} | ${duration} |"
+      summary << "| ${group.name} | ${suite.name} | ${marked} | ${duration} |"
     }
   }
   publishChecks(name: CHECK_NAME, conclusion: conclusion, title: title,
