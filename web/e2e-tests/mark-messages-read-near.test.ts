@@ -213,7 +213,14 @@ async function test_near_narrow_gate_requires_scroll(page: Page): Promise<void> 
     await page.goto(
         `${realm_url}#narrow/channel/${stream_id}-${stream_name}/topic/${gate_topic}/near/${msg_last_id}`,
     );
-    await common.get_current_msg_list_id(page, true);
+    await page.waitForFunction(
+        (id: number) => {
+            const list = zulip_test.current_msg_list;
+            return list?.selected_id() === id && list.data.filter.is_conversation_view_with_near();
+        },
+        {},
+        msg_last_id,
+    );
 
     // Gate must still be pending: the first unread is above the visible area.
     const gate_pending = await page.evaluate(
@@ -226,7 +233,7 @@ async function test_near_narrow_gate_requires_scroll(page: Page): Promise<void> 
     assert.equal(
         reading_prevented,
         true,
-        "reading_prevented should be false after scrolling first unread into view",
+        "Reading should remain paused while the first unread is above the viewport",
     );
     // Scroll to the top so the first unread enters the visible area, then
     // directly call maybe_resume_reading_for_near_view to check whether
