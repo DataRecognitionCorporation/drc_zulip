@@ -1,0 +1,92 @@
+#!/usr/bin/env groovy
+
+// Test a pull request labeled "dependencies" -- a Dependabot dependency update
+// -- and report the results as the "Zulip Test Suite" GitHub check. Nothing is
+// published or deployed, so dependency updates can be tested as often as
+// Dependabot opens them. Other pull requests are tested, built, and deployed
+// to dev by the zulip-build-package job (jenkins/build-package).
+//
+// The zulip-test multibranch job discovers only pull requests from this
+// repository carrying the label; removing it moves the pull request to
+// zulip-build-package. The test suites are defined in
+// jenkins/test-suite.groovy, and a production tarball is built alongside them
+// to catch updates that break the build.
+
+import groovy.transform.Field
+
+@Library('DRC_Global_Pipeline_Libraries') _
+
+// Tag of the drc/jenkins/zulip-ci image, which jenkins/ci/Jenkinsfile builds
+// with this branch's dependencies preinstalled. Pinned, as in
+// jenkins/build-package, rather than "latest", which follows the newest Zulip
+// version.
+@Field final String ZULIP_CI_IMAGE_VERSION = '12.3'
+
+// Loaded by the Tests stage.
+def testSuite
+
+pipeline {
+  agent {
+    kubernetes(
+      drc_k8_agent(templates: [
+        [name: 'zulip-ci', isDefault: true, config: [version: ZULIP_CI_IMAGE_VERSION]]
+      ])
+    )
+  }
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '100', artifactNumToKeepStr: '100'))
+    ansiColor('xterm')
+  }
+
+  environment {
+    // tools/lib/provision.py only starts the local database and message queue
+    // services when this is set, as on GitHub Actions. A failing Puppeteer run
+    // then points to a GitHub artifact step; its screenshots are archived on
+    // the Jenkins build instead.
+    GITHUB_ACTIONS = true
+  }
+
+  stages {
+    stage('Tests') {
+      options {
+        timeout(time: 3, unit: 'HOURS')
+      }
+      steps {
+        script {
+          testSuite = loadTestSuite()
+          testSuite.run(ZULIP_CI_IMAGE_VERSION, [productionBuild()])
+        }
+      }
+      post {
+        always {
+          script {
+            testSuite?.finish()
+          }
+        }
+      }
+    }
+  }
+}
+
+// readTrusted fails, as for this Jenkinsfile, if an untrusted fork's pull
+// request changed the test suites, so that they cannot run its code here.
+def loadTestSuite() {
+  String path = "${env.WORKSPACE_TMP}/test-suite.groovy"
+  writeFile file: path, text: readTrusted('jenkins/test-suite.groovy')
+  return load(path)
+}
+
+// Runs on this pipeline's agent, which would otherwise sit idle while the test
+// pods run. tools/ci/production-build provisions for it itself.
+Map productionBuild() {
+  return [
+    name: 'Production',
+    suites: [
+      [name: 'Production build', command: '''
+        git config zulip.zulipRemote origin
+        ./tools/ci/production-build
+      '''],
+    ],
+  ]
+}

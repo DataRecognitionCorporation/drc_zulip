@@ -1,8 +1,10 @@
 # Dependabot version and security updates for drc_zulip.
 #
 # Every Dependabot pull request is validated by the "Zulip Test Suite" check,
-# which runs the full test suite in Jenkins (jenkins/build-package) and deploys
-# the update to dev only if every suite passes. GitHub Actions cannot run on
+# which runs the full test suite in Jenkins. Dependabot labels its pull
+# requests "dependencies", which routes them to the zulip-test job
+# (jenkins/test): they are tested but never published or deployed to dev.
+# Keep that label if setting custom labels below. GitHub Actions cannot run on
 # this fork, so there is no github-actions ecosystem.
 #
 # Minor and patch updates are grouped to keep the number of full test runs

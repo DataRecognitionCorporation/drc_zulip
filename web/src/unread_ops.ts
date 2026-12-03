@@ -262,6 +262,11 @@ function bulk_update_read_flags_for_narrow(
                     modals.close_if_open(caller_modal_id);
                 }
 
+                if (op === "remove") {
+                    // Marking messages unread must not resume automatic reading.
+                    return;
+                }
+
                 // We just marked all the messages in this narrow as read.
                 // Hide the unread banner and resume reading if possible.
                 //
