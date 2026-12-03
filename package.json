@@ -97,7 +97,7 @@
     "zod": "^4.1.5"
   },
   "devDependencies": {
-    "@apidevtools/swagger-parser": "^12.0.0",
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@babel/plugin-transform-modules-commonjs": "^7.19.6",
     "@babel/register": "^7.6.2",
     "@eslint/eslintrc": "^3.2.0",
