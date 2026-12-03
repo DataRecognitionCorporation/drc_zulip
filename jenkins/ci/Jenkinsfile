@@ -1,0 +1,226 @@
+#!/usr/bin/env groovy
+
+// Build the drc/jenkins/zulip-ci base image used by the Zulip CI jobs and push
+// it to ECR (amd64 image + multi-arch manifest tags).
+//
+// This Jenkinsfile lives in the drc_zulip application repo so the
+// zulip-ci-container multibranch job can discover it per branch and build the
+// checked-out revision in place. The image is built from tools/ci/Dockerfile.
+//
+// To support a new Zulip version, create its drc_<major>.<minor>.x branch from
+// the previous one. Its image is published without touching the other
+// versions' images.
+//
+// Versioning: the image version is derived from the repo's version.py
+// (ZULIP_VERSION, e.g. "9.2") as <major>.<minor>.<BUILD_NUMBER>. It is
+// published as <major>.<minor>.<BUILD_NUMBER>, <major>.<minor>, and <major>.
+// The jobs that test and build a version pin the <major>.<minor> tag, so they
+// are unaffected by builds of other versions.
+//
+// The highest drc_<major>.<minor>.x branch also publishes "latest".
+
+@Library('DRC_Global_Pipeline_Libraries') _
+
+// Build definition lives under tools/ci/ in the checked-out source.
+WORKING_DIR = 'tools/ci'
+
+pipeline{
+
+  environment {
+    VERSION = '0.0.0'
+    CONTAINER_NAME = 'drc/jenkins/zulip-ci'
+    AWS_DEFAULT_REGION = 'us-east-2'
+  }
+
+  options {
+    buildDiscarder(logRotator(daysToKeepStr: '3', numToKeepStr: '5', artifactDaysToKeepStr: '3'))
+    ansiColor('xterm')
+  }
+
+  triggers {
+    // anytime between midnight and 2:59am central time every month on the 21st
+    cron('H H(14-15) 11 * *')
+  }
+
+
+  agent {
+    kubernetes(
+      drc_k8_agent(templates: [
+        [name: 'dind', isDefault: true, config: [cpu: 4, memory: '8Gi']],
+        [name: 'aws-cli', isDefault: false],
+      ])
+    )
+  }
+
+  stages {
+    stage('Version') {
+      steps {
+        script {
+          // Every build publishes version tags, so only release branches
+          // may build; never pull requests or feature branches.
+          if (!(env.BRANCH_NAME ==~ /drc_\d+\.\d+\.x/)) {
+            error("Refusing to publish the CI image from '${env.BRANCH_NAME}'")
+          }
+
+          // Derive the image version from the upstream version.py in the
+          // checked-out source: ZULIP_VERSION = "<major>.<minor>". Use a shell
+          // step so no non-serializable regex Matcher is held across the CPS
+          // pipeline.
+          def zulipVersion = sh(
+            returnStdout: true,
+            script: '''sed -n 's/^ZULIP_VERSION[[:space:]]*=[[:space:]]*"\\([^"]*\\)".*/\\1/p' version.py | head -n1'''
+          ).trim()
+          if (!zulipVersion) {
+            error('Could not parse ZULIP_VERSION from version.py')
+          }
+          def (major, minor) = zulipVersion.tokenize('.')
+          VERSION = "${major}.${minor}.${BUILD_NUMBER}"
+          println "Zulip version = ${zulipVersion}; image version = ${VERSION}"
+
+          // Branch names sort by version: "drc_9.2.x" is below "drc_12.3.x".
+          // This runs as root in the Alpine dind container, which has no
+          // bash and does not own the checkout.
+          def latestBranch = sh(
+            returnStdout: true,
+            script: '''
+              set -e
+              heads="$(git -c safe.directory="$PWD" ls-remote --heads origin 'drc_*')"
+              echo "$heads" | sed 's|.*refs/heads/||' | grep -E '^drc_[0-9]+\\.[0-9]+\\.x$' | sort -V | tail -n1
+            '''
+          ).trim()
+          env.PUBLISH_LATEST = (env.BRANCH_NAME == latestBranch).toString()
+          println "Latest branch = ${latestBranch}; publish latest = ${env.PUBLISH_LATEST}"
+        }
+      }
+    }
+    stage('Build On') {
+      parallel {
+        stage('Build On amd64') {
+          steps {
+            dir("${WORKSPACE}/${WORKING_DIR}") {
+              container('aws-cli') {
+                script {
+                  def aws_account = ''
+                  configFileProvider([configFile(fileId: 'settings', variable: 'settings')]) {
+                    sh "cat $settings"
+
+                    def jsonData = readJSON file: "$settings"
+                    aws_account = jsonData.aws_account_number
+                    def aws_role = jsonData.aws_role
+                    echo "$aws_role"
+                    echo "$aws_account"
+                  }
+                  drc_assumeRole(accountNumber: aws_account, region: "us-east-2") {
+                    getAWSConfig()
+                  }
+                }
+              }
+              container('dind'){
+                script {
+                  def aws_account = ''
+                  configFileProvider([configFile(fileId: 'settings', variable: 'settings')]) {
+                    def jsonData = readJSON file: "$settings"
+                    aws_account = jsonData.aws_account_number
+                  }
+                  drc_assumeRole(accountNumber: aws_account, region: "us-east-2") {
+                    dockerBuild()
+                    pushContainer('amd64')
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    stage('Deploy manifest'){
+      steps{
+        dir("${WORKSPACE}/${WORKING_DIR}") {
+          container('aws-cli') {
+            script {
+              def aws_account = ''
+              configFileProvider([configFile(fileId: 'settings', variable: 'settings')]) {
+                def jsonData = readJSON file: "$settings"
+                aws_account = jsonData.aws_account_number
+              }
+              drc_assumeRole(accountNumber: aws_account, region: "us-east-2") {
+                getAWSConfig()
+              }
+            }
+          }
+          container('dind'){
+            script {
+              def aws_account = ''
+              configFileProvider([configFile(fileId: 'settings', variable: 'settings')]) {
+                def jsonData = readJSON file: "$settings"
+                aws_account = jsonData.aws_account_number
+              }
+              drc_assumeRole(accountNumber: aws_account, region: "us-east-2") {
+                deployManifest()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+void getAWSConfig() {
+  sh 'aws sts get-caller-identity'
+  sh 'aws sts get-caller-identity --query Account | tail -c +2 | head -c -2 > aws_account'
+  sh "aws ecr get-login-password --region ${AWS_DEFAULT_REGION} > docker.password"
+}
+
+
+void dockerBuild(){
+  script {
+    sh '''
+      docker info
+      docker build \
+        --progress plain \
+        --file Dockerfile \
+        --tag local-build \
+        --build-arg=BASE_IMAGE=ubuntu:22.04 \
+        .
+      docker images
+    '''
+    println "Build version = ${VERSION}"
+  }
+}
+
+void pushContainer(label) {
+  script{
+    def tag = VERSION + '-'  + label
+    def ecr_repository = sh(returnStdout: true, script: "echo \$(cat aws_account).dkr.ecr.${env.AWS_DEFAULT_REGION}.amazonaws.com").trim()
+
+    sh "cat docker.password | docker login --username AWS --password-stdin ${ecr_repository}"
+
+    sh "docker tag local-build ${ecr_repository}/${CONTAINER_NAME}:${tag}"
+    sh "docker images"
+    sh "docker push ${ecr_repository}/${CONTAINER_NAME}:${tag}"
+  }
+}
+
+void deployManifest(){
+  script{
+    def (major, minor, bld) = VERSION.tokenize('.')
+    def ecr_repository = sh(returnStdout: true, script: "echo \$(cat aws_account).dkr.ecr.${env.AWS_DEFAULT_REGION}.amazonaws.com").trim()
+
+    List<String> tags = [VERSION, "${major}.${minor}", major]
+    if (env.PUBLISH_LATEST == 'true') {
+      tags << 'latest'
+    }
+
+    sh """
+      cat docker.password | docker login --username AWS --password-stdin ${ecr_repository}
+
+      for tag in ${tags.join(' ')}; do
+        docker manifest create ${ecr_repository}/${CONTAINER_NAME}:\$tag \
+          ${ecr_repository}/${CONTAINER_NAME}:${VERSION}-amd64
+        docker manifest inspect ${ecr_repository}/${CONTAINER_NAME}:\$tag
+        docker manifest push ${ecr_repository}/${CONTAINER_NAME}:\$tag
+      done
+    """
+  }
+}

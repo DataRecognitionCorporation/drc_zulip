@@ -7,7 +7,7 @@ pipeline {
   agent {
     kubernetes(
       drc_k8_agent(templates: [
-        [name: 'zulip-ci', isDefault: true]
+        [name: 'zulip-ci', isDefault: true, config: [version: '9.2']]
       ])
     )
   }
