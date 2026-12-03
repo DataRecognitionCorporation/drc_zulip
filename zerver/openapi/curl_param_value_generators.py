@@ -421,6 +421,37 @@ def add_channel_folders() -> dict[str, object]:
     return {"order": [folder.id for folder in channel_folders]}
 
 
+@openapi_param_value_generator(["/channel_folders/create:post"])
+def create_channel_folder_parent() -> dict[str, object]:
+    user_profile = helpers.example_user("iago")
+    channel_folder = check_add_channel_folder(
+        user_profile.realm,
+        "Parent for API example",
+        "Parent folder for the API example.",
+        acting_user=user_profile,
+    )
+    return {"parent_id": channel_folder.id}
+
+
+@openapi_param_value_generator(["/channel_folders/{channel_folder_id}:patch"])
+def update_channel_folder() -> dict[str, object]:
+    user_profile = helpers.example_user("iago")
+    realm = user_profile.realm
+    parent = check_add_channel_folder(
+        realm,
+        "Parent for update example",
+        "Parent folder for the update example.",
+        acting_user=user_profile,
+    )
+    channel_folder = check_add_channel_folder(
+        realm,
+        "Folder to update",
+        "Folder for the update example.",
+        acting_user=user_profile,
+    )
+    return {"channel_folder_id": channel_folder.id, "parent_id": parent.id}
+
+
 @openapi_param_value_generator(["/user_uploads/{realm_id_str}/{filename}:get"])
 def get_temporary_url_for_uploaded_file() -> dict[str, object]:
     realm_id = ""
