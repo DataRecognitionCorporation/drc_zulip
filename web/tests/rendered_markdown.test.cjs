@@ -139,6 +139,7 @@ const get_content_element = () => {
     $content.set_find_results("div.codehilite", []);
     $content.set_find_results(".message_inline_video video", []);
     $content.set_find_results("audio", []);
+    $content.set_find_results(".katex-html", []);
 
     set_message_for_message_content($content, undefined);
 
@@ -727,6 +728,51 @@ run_test("spoiler-header-empty-fill", () => {
     assert.equal(appended[0].innerHTML, "<p>");
     assert.equal(appended[0].textContent, $t({defaultMessage: "Spoiler"}));
     assert.equal(appended[1].innerHTML, toggle_button_html);
+});
+
+run_test("legacy KaTeX class names", () => {
+    // Messages rendered before KaTeX 0.18 use class names without
+    // the "katex-" prefix; the new names should be added to them.
+    const $content = get_content_element();
+    const $katex_html = $.create("span.katex-html");
+    $content.set_find_results(".katex-html", $katex_html);
+
+    const $base = $.create("span.base");
+    const $sizing = $.create("span.sizing");
+    $base.addClass("base");
+    $sizing.addClass("sizing reset-size6 size3 mtight");
+    const legacy_class_names = [
+        "accent",
+        "fix",
+        "hdashline",
+        "hline",
+        "inner",
+        "newline",
+        "overlay",
+        "overline",
+        "root",
+        "rule",
+        "smash",
+        "sout",
+        "stretchy",
+        "strut",
+        "tag",
+        "thinbox",
+        "underline",
+        "vbox",
+    ];
+    for (const class_name of legacy_class_names) {
+        $katex_html.set_find_results(`.${class_name}`, []);
+    }
+    $katex_html.set_find_results(".base", $base);
+    $katex_html.set_find_results(".sizing", $sizing);
+
+    rm.update_elements($content);
+
+    assert.ok($base.hasClass("katex-base"));
+    assert.ok($base.hasClass("base"));
+    assert.ok($sizing.hasClass("katex-sizing"));
+    assert.ok($sizing.hasClass("reset-size6"));
 });
 
 function assert_clipboard_setup() {

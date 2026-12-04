@@ -38,6 +38,30 @@ import * as util from "./util.ts";
     is being displayed.
 */
 
+// KaTeX class names that KaTeX 0.18 renamed to "katex-" + name.
+const LEGACY_KATEX_CLASSES = [
+    "accent",
+    "base",
+    "fix",
+    "hdashline",
+    "hline",
+    "inner",
+    "newline",
+    "overlay",
+    "overline",
+    "root",
+    "rule",
+    "sizing",
+    "smash",
+    "sout",
+    "stretchy",
+    "strut",
+    "tag",
+    "thinbox",
+    "underline",
+    "vbox",
+];
+
 export function get_user_id_for_mention_button(elem: HTMLElement): "*" | number | undefined {
     const user_id_string = $(elem).attr("data-user-id");
     // Handle legacy Markdown that was rendered before we cut
@@ -302,6 +326,15 @@ export const update_elements = ($content: JQuery): void => {
         );
         $(this).text(text);
     });
+
+    // KaTeX 0.18 prefixed its internal class names with "katex-" (e.g.,
+    // "base" became "katex-base"), and its stylesheet only styles the new
+    // names. Messages rendered before the upgrade still have the old
+    // names, so add the new names to them.
+    const $katex_html = $content.find(".katex-html");
+    for (const class_name of LEGACY_KATEX_CLASSES) {
+        $katex_html.find(`.${class_name}`).addClass(`katex-${class_name}`);
+    }
 
     $content.find("div.spoiler-header").each(function (): void {
         // If a spoiler block has no header content, it should have a default header.
