@@ -65,7 +65,7 @@ prod = [
   "pyjwt",
 
   # Needed to access RabbitMQ
-  "pika",
+  "pika<1.5",  # 1.5.0 deprecates BlockingConnection, which we use
 
   # Needed to access our database
   "psycopg2",
@@ -306,7 +306,7 @@ dev = [
   "types-decorator",
   "types-defusedxml",
   "types-jsonschema",
-  "types-Markdown",
+  "types-Markdown<3.11",  # Must match the installed markdown 3.10
   "types-oauthlib",
   "types-polib",
   "types-pika",
