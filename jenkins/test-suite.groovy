@@ -25,9 +25,14 @@ import groovy.transform.Field
 // The caller's own suites, which run on its agent, in its checkout.
 @Field List<Map> agentGroups = []
 
-void run(String imageVersion, List<Map> callerGroups) {
+// The caller's own pods, which run alongside the test pods and, like them, are
+// deleted as soon as their suites finish.
+@Field List<Map> callerPods = []
+
+void run(String imageVersion, List<Map> callerGroups, List<Map> extraPods = []) {
   ciImageVersion = imageVersion
   agentGroups = callerGroups
+  callerPods = extraPods
   publishChecks(name: CHECK_NAME, status: 'IN_PROGRESS', conclusion: 'NONE',
     title: 'Running tests', detailsURL: "${env.BUILD_URL}console")
   env.CHECK_STARTED = 'true'
@@ -45,7 +50,7 @@ void run(String imageVersion, List<Map> callerGroups) {
 }
 
 List<Map> testPods() {
-  return [backendPod(), frontendPod()]
+  return [backendPod(), frontendPod()] + callerPods
 }
 
 // Every suite reported in the GitHub check.

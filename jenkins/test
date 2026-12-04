@@ -26,12 +26,11 @@ import groovy.transform.Field
 def testSuite
 
 pipeline {
+  // Only loads the test suites, waits for their pods, and reports the GitHub
+  // check, so it needs no zulip-ci container. The production build runs in a
+  // pod of its own, deleted as soon as it finishes.
   agent {
-    kubernetes(
-      drc_k8_agent(templates: [
-        [name: 'zulip-ci', isDefault: true, config: [version: ZULIP_CI_IMAGE_VERSION]]
-      ])
-    )
+    kubernetes(drc_k8_agent())
   }
 
   options {
@@ -55,7 +54,7 @@ pipeline {
       steps {
         script {
           testSuite = loadTestSuite()
-          testSuite.run(ZULIP_CI_IMAGE_VERSION, [productionBuild()])
+          testSuite.run(ZULIP_CI_IMAGE_VERSION, [], [productionBuild()])
         }
       }
       post {
@@ -77,11 +76,15 @@ def loadTestSuite() {
   return load(path)
 }
 
-// Runs on this pipeline's agent, which would otherwise sit idle while the test
-// pods run. tools/ci/production-build provisions for it itself.
+// Runs in its own pod, which is deleted when the build finishes rather than
+// waiting for the slower test pods. tools/ci/production-build provisions for
+// it itself. The size is the zulip-ci pod template's default, which this
+// build used when it ran on the pipeline's agent.
 Map productionBuild() {
   return [
     name: 'Production',
+    cpu: '4',
+    memory: '8Gi',
     suites: [
       [name: 'Production build', command: '''
         git config zulip.zulipRemote origin
