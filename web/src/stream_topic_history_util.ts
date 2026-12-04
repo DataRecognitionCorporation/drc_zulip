@@ -78,6 +78,9 @@ export function update_topic_last_message_id(
                 {operator: "channel", operand: stream_id},
                 {operator: "topic", operand: topic_name},
             ]),
+            // False positive: JQuery.AjaxSettings.data includes `string`,
+            // so this is matched against the deprecated String.prototype.anchor.
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
             anchor: "newest",
             num_before: 1,
             num_after: 0,
