@@ -170,7 +170,7 @@
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vnu-jar": "^26.11.28",
-    "webpack-dev-server": "^5.0.2",
+    "webpack-dev-server": "^6.1.0",
     "xvfb": "^0.4.0",
     "yaml": "^2.9.1",
     "zulip-js": "^2.0.8"
