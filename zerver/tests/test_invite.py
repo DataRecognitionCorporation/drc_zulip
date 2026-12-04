@@ -334,8 +334,18 @@ class InviteUserTest(InviteUserBase):
         self.assertTrue(new_user.has_usable_password())
         self.assert_length(mail.outbox, 0)
         self.assertFalse(ScheduledEmail.objects.exists())
+        existing_user.refresh_from_db()
         self.assertEqual(existing_user.role, UserProfile.ROLE_MEMBER)
-        self.assertEqual(existing_user.full_name, "King Hamlet")
+        self.assertEqual(existing_user.full_name, "Existing, User")
+        self.assertEqual(
+            {
+                field_name: CustomProfileFieldValue.objects.get(
+                    user_profile=existing_user, field=field
+                ).value
+                for field_name, field in name_fields.items()
+            },
+            {"first_name": "User", "last_name": "Existing"},
+        )
         self.assertFalse(
             PreregistrationUser.objects.filter(
                 realm=inviter.realm, email__in=[existing_email, new_email]

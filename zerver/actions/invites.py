@@ -321,7 +321,7 @@ def do_bulk_import_users(
     }
 
     users_to_create: list[BulkImportUser] = []
-    existing_users_to_update: list[UserProfile] = []
+    existing_users_to_update: dict[UserProfile, BulkImportUser] = {}
     users_to_reactivate: dict[UserProfile, BulkImportUser] = {}
     for user in valid_users:
         error = existing_user_errors.get(user.email)
@@ -331,7 +331,7 @@ def do_bulk_import_users(
         elif existing_user is None or existing_user.is_bot:
             errors.append((user.email, error[0], error[1]))
         elif existing_user.is_active and error[0] == _("Already has an account."):
-            existing_users_to_update.append(existing_user)
+            existing_users_to_update[existing_user] = user
         elif not existing_user.is_active and not existing_user.is_mirror_dummy:
             if can_reactivate_user_for_invite(user_profile, existing_user):
                 users_to_reactivate[existing_user] = user
@@ -388,7 +388,7 @@ def do_bulk_import_users(
     missing_name_fields = [
         field_name for field_name in NAME_PROFILE_FIELD_NAMES if field_name not in custom_fields
     ]
-    if (users_to_create or users_to_reactivate) and missing_name_fields:
+    if missing_name_fields:
         raise JsonableError(
             _("Missing custom profile fields: {field_names}").format(
                 field_names=", ".join(missing_name_fields)
@@ -418,7 +418,8 @@ def do_bulk_import_users(
     generate_and_upload_jdenticon_avatars(new_users, str(realm.uuid), future=False)
 
     reactivate_users_for_invite(users_to_reactivate, invite_as=invite_as, acting_user=user_profile)
-    existing_users_to_subscribe = existing_users_to_update + list(users_to_reactivate)
+    existing_imported_users = existing_users_to_update | users_to_reactivate
+    existing_users_to_subscribe = list(existing_imported_users)
     imported_users = existing_users_to_subscribe + new_users
 
     streams_to_add = set(streams) | default_streams
@@ -439,10 +440,10 @@ def do_bulk_import_users(
             )
 
     # Set after subscribing, so users who just gained access to these
-    # users also receive these updates. No bot DM about the change is
-    # needed for a new or just reactivated account.
+    # users also receive these updates. No bot DM is sent, so a large
+    # import does not message every existing user about the change.
     users_to_set_name_fields = dict(zip(new_users, users_to_create, strict=True))
-    users_to_set_name_fields.update(users_to_reactivate)
+    users_to_set_name_fields.update(existing_imported_users)
     for imported_user, user in users_to_set_name_fields.items():
         profile_data: list[ProfileDataElementUpdateDict] = [
             {"id": custom_fields["first_name"], "value": user.first_name},
@@ -451,10 +452,10 @@ def do_bulk_import_users(
         do_update_user_custom_profile_data_if_changed(
             imported_user, profile_data, acting_user=user_profile, notify=False
         )
-    for reactivated_user in users_to_reactivate:
+    for existing_imported_user in existing_imported_users:
         # The name only syncs when a name field changes, so a user whose
         # fields already match the import may still have an older name.
-        sync_full_name_from_name_fields(reactivated_user, acting_user=user_profile)
+        sync_full_name_from_name_fields(existing_imported_user, acting_user=user_profile)
 
     add_users_to_invite_groups(imported_users, user_groups, acting_user=user_profile)
 
