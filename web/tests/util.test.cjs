@@ -322,17 +322,20 @@ run_test("filter_by_word_prefix_match", () => {
     // stream-hyphen_underscore/slash, we require `-` in the set of
     // characters for it to match.
     assert.deepEqual(util.filter_by_word_prefix_match(values, "hyphe", item_to_string), []);
-    assert.deepEqual(util.filter_by_word_prefix_match(values, "hyphe", item_to_string, /[\s/_-]/), [
-        0,
-    ]);
-    assert.deepEqual(util.filter_by_word_prefix_match(values, "hyphe", item_to_string, /[\s-]/), [
-        0,
-    ]);
+    assert.deepEqual(
+        util.filter_by_word_prefix_match(values, "hyphe", item_to_string, /[\s/_-]/),
+        [0],
+    );
+    assert.deepEqual(
+        util.filter_by_word_prefix_match(values, "hyphe", item_to_string, /[\s-]/),
+        [0],
+    );
 
     // Similarly `_` must be in the set of allowed characters to match "underscore".
-    assert.deepEqual(util.filter_by_word_prefix_match(values, "unders", item_to_string, /[\s_]/), [
-        0,
-    ]);
+    assert.deepEqual(
+        util.filter_by_word_prefix_match(values, "unders", item_to_string, /[\s_]/),
+        [0],
+    );
     assert.deepEqual(util.filter_by_word_prefix_match(values, "unders", item_to_string, /\s/), []);
 });
 
