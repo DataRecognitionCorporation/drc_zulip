@@ -22,9 +22,7 @@ import * as demo_organizations_ui from "./demo_organizations_ui.ts";
 import * as dialog_widget from "./dialog_widget.ts";
 import {$t, $t_html} from "./i18n.ts";
 import * as invite_stream_picker_pill from "./invite_stream_picker_pill.ts";
-import * as loading from "./loading.ts";
 import {page_params} from "./page_params.ts";
-import * as peer_data from "./peer_data.ts";
 import * as settings_components from "./settings_components.ts";
 import * as settings_config from "./settings_config.ts";
 import * as settings_data from "./settings_data.ts";
@@ -406,30 +404,6 @@ function set_welcome_message_custom_text_visibility(): void {
     }
 }
 
-async function update_guest_visible_users_count_and_stream_ids(): Promise<void> {
-    const invite_as = Number.parseInt(
-        $<HTMLSelectOneElement>("select:not([multiple])#invite_as").val()!,
-        10,
-    );
-
-    assert(!Number.isNaN(invite_as));
-
-    const guest_role_selected = invite_as === settings_config.user_role_values.guest.code;
-    if (!guest_role_selected || settings_data.guests_can_access_all_other_users()) {
-        $("#guest_visible_users_container").hide();
-        return;
-    }
-    const stream_ids = stream_pill.get_stream_ids(stream_pill_widget);
-
-    $(".guest-visible-users-count").empty();
-    loading.make_indicator($(".guest_visible_users_loading"));
-    $("#guest_visible_users_container").show();
-
-    const visible_users_count = await peer_data.get_unique_subscriber_count_for_streams(stream_ids);
-    $(".guest-visible-users-count").text(visible_users_count);
-    loading.destroy_indicator($(".guest_visible_users_loading"));
-}
-
 function generate_invite_tips_data(): {
     realm_has_description: boolean;
     realm_has_user_set_icon: boolean;
@@ -501,17 +475,6 @@ function open_invite_user_modal(e: JQuery.ClickEvent<Document, undefined>): void
         }
 
         set_welcome_message_custom_text_visibility();
-
-        $("#invite_streams_container .input").on(
-            "change",
-            () => void update_guest_visible_users_count_and_stream_ids(),
-        );
-
-        // DRC: Changing the role keeps the selected channels, so guests
-        // also start with the default channels.
-        $("#invite_as").on("change", () => {
-            void update_guest_visible_users_count_and_stream_ids();
-        });
 
         $("#invite-user-modal").on("click", ".invite-setup-tips-container .banner-link", () => {
             dialog_widget.close();
