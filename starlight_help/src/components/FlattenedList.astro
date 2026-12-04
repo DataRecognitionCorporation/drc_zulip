@@ -9,7 +9,7 @@ const tree = fromHtml(await Astro.slots.render("default"), {fragment: true});
 const tree_with_removed_newlines = {
     type: "root",
     children: tree.children.filter((child) => {
-        if (child.type === "text" && child.value === "\n") {
+        if (child.type === "text" && child.value.trim() === "") {
             return false;
         }
         return true;

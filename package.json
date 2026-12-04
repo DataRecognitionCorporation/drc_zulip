@@ -160,7 +160,7 @@
     "preact": "^10.24.3",
     "prettier": "~3.10.1",
     "prettier-plugin-astro": "^0.14.1",
-    "puppeteer": "^24.1.1",
+    "puppeteer": "^25.19.0",
     "remark-cli": "^12.0.1",
     "source-map": "npm:source-map-js@^1.2.1",
     "stylelint": "^17.1.0",
@@ -170,7 +170,7 @@
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vnu-jar": "^26.11.28",
-    "webpack-dev-server": "^5.0.2",
+    "webpack-dev-server": "^6.1.0",
     "xvfb": "^0.4.0",
     "yaml": "^2.9.1",
     "zulip-js": "^2.0.8"
