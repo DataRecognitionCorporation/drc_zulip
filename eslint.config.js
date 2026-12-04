@@ -214,6 +214,9 @@ export default defineConfig(
             "@typescript-eslint/no-unused-vars": "off",
             "comma-spacing": "error",
             "import/extensions": "off",
+            // Since eslint-mdx 3.9, the YAML frontmatter is a node in the
+            // program body, so imports can never come first in an MDX file.
+            "import/first": "off",
             "import/unambiguous": "off",
             quotes: "error",
         },
