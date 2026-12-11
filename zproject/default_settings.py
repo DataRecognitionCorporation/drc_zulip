@@ -545,6 +545,10 @@ RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS: bool = True
 # moderators can.
 RESTRICT_STATUS_AND_PROFILE_FOR_MEMBERS_AND_GUESTS: bool = True
 
+# DRC: if True, Notification Bot sends a user a direct message when someone
+# else changes their full name, role, or custom profile fields.
+SEND_USER_PROFILE_UPDATE_NOTIFICATIONS: bool = False
+
 # If True, disable rate-limiting and other filters on sending error messages
 # to admins, and enable logging on the error-reporting itself.  Useful
 # mainly in development.

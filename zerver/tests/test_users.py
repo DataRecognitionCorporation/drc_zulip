@@ -460,6 +460,26 @@ class PermissionTest(ZulipTestCase):
             f"**Old full name:** {old_name}\n- **New full name:** {new_name}", message.content
         )
 
+    @override_settings(SEND_USER_PROFILE_UPDATE_NOTIFICATIONS=False)
+    def test_admin_profile_changes_do_not_notify_when_disabled(self) -> None:
+        self.login("iago")
+        hamlet = self.example_user("hamlet")
+        phone_field = CustomProfileField.objects.get(name="Phone number", realm=hamlet.realm)
+        last_message_id = most_recent_message(hamlet).id
+
+        req = dict(
+            full_name="new name",
+            role=orjson.dumps(UserProfile.ROLE_MODERATOR).decode(),
+            profile_data=orjson.dumps([{"id": phone_field.id, "value": "555-0100"}]).decode(),
+        )
+        result = self.client_patch(f"/json/users/{hamlet.id}", req)
+        self.assert_json_success(result)
+
+        hamlet.refresh_from_db()
+        self.assertEqual(hamlet.full_name, "new name")
+        self.assertEqual(hamlet.role, UserProfile.ROLE_MODERATOR)
+        self.assertEqual(most_recent_message(hamlet).id, last_message_id)
+
     def test_non_admin_cannot_change_full_name(self) -> None:
         self.login("hamlet")
         req = dict(full_name="new name")

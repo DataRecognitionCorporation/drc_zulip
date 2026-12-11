@@ -2187,6 +2187,9 @@ def send_user_profile_update_notification(
     acting_user: UserProfile | None,
     changes: list[UserProfileChangeDict],
 ) -> None:
+    if not settings.SEND_USER_PROFILE_UPDATE_NOTIFICATIONS:
+        return
+
     if not user_profile.is_active:
         return
 
