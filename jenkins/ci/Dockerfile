@@ -4,7 +4,7 @@
 # so each run's provisioning reuses it instead of downloading it again.
 #
 # jenkins/ci/Jenkinsfile builds it from the repository root:
-#   docker build tools/ci --build-arg=BASE_IMAGE=ubuntu:22.04 --tag=zulip-ci-base
+#   docker build tools/ci --build-arg=BASE_IMAGE=ubuntu:24.04 --tag=zulip-ci-base
 #   docker build . --file=jenkins/ci/Dockerfile --build-arg=BASE_IMAGE=zulip-ci-base
 
 ARG BASE_IMAGE
