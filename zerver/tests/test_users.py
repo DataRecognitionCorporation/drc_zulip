@@ -465,8 +465,7 @@ class PermissionTest(ZulipTestCase):
         self.login("iago")
         hamlet = self.example_user("hamlet")
         phone_field = CustomProfileField.objects.get(name="Phone number", realm=hamlet.realm)
-        notification_bot = get_system_bot(settings.NOTIFICATION_BOT, hamlet.realm.id)
-        bot_message_count = Message.objects.filter(sender=notification_bot).count()
+        last_message_id = most_recent_message(hamlet).id
 
         req = dict(
             full_name="new name",
@@ -479,7 +478,7 @@ class PermissionTest(ZulipTestCase):
         hamlet.refresh_from_db()
         self.assertEqual(hamlet.full_name, "new name")
         self.assertEqual(hamlet.role, UserProfile.ROLE_MODERATOR)
-        self.assertEqual(Message.objects.filter(sender=notification_bot).count(), bot_message_count)
+        self.assertEqual(most_recent_message(hamlet).id, last_message_id)
 
     def test_non_admin_cannot_change_full_name(self) -> None:
         self.login("hamlet")
