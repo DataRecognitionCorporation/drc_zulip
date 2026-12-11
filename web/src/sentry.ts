@@ -60,6 +60,11 @@ if (
         ["call POST /json/typing", 0.05],
     ]);
 
+    // Sentry SDK 11 changed several defaults (see its MIGRATION.md).
+    // browserSessionIntegration, userTimingIntegration, traceLifecycle,
+    // attachStacktrace, and dataCollection below keep SDK 10's behavior.
+    const sdk_10_sensitive_value_filter = {deny: ["forwarded", "-ip", "remote-", "via", "-user"]};
+
     Sentry.init({
         dsn: sentry_params.dsn,
         environment: sentry_params.environment,
@@ -81,7 +86,25 @@ if (
                 },
                 shouldCreateSpanForRequest,
             }),
+            Sentry.browserSessionIntegration({lifecycle: "route"}),
+            Sentry.userTimingIntegration(),
         ],
+        traceLifecycle: "static",
+        attachStacktrace: false,
+        dataCollection: {
+            userInfo: false,
+            cookies: false,
+            httpHeaders: {
+                request: sdk_10_sensitive_value_filter,
+                response: sdk_10_sensitive_value_filter,
+            },
+            httpBodies: [],
+            urlQueryParams: sdk_10_sensitive_value_filter,
+            genAI: {inputs: false, outputs: false},
+            databaseQueryData: false,
+            queues: false,
+            graphQL: {document: false, variables: false},
+        },
         sampleRate: sentry_params.sample_rate,
         tracesSampler(samplingContext) {
             const base_rate = sentry_params.trace_rate;
