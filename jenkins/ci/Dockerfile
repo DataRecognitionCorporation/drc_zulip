@@ -12,8 +12,11 @@ FROM $BASE_IMAGE
 
 # drc_jenkins runs the zulip-ci pod as uid 1000, so the github user that
 # upstream's image creates needs that uid to own its home directory.
+# Ubuntu 24.04 images ship an ubuntu user and group with uid and gid 1000;
+# remove them first so the ids are free.
 USER root
-RUN groupmod --gid 1000 github \
+RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+  && groupmod --gid 1000 github \
   && usermod --uid 1000 --gid 1000 github \
   && chown -R github:github /home/github
 USER github
