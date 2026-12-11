@@ -22,10 +22,8 @@ type AggregatedData<T> = {
     last_value_is_partial: boolean;
 };
 
-// Partial used here because the @types/plotly.js define the full
-// set of properties while we only assign several of them.
 type PlotTrace = {
-    trace: Partial<Plotly.PlotData>;
+    trace: Plotly.BarData | Plotly.ScatterData;
 };
 
 type DataByEveryoneMe<T> = {
@@ -241,9 +239,9 @@ $(() => {
 
 // Helper used in vertical bar charts
 function make_rangeselector(
-    button1: Partial<Plotly.RangeSelectorButton>,
-    button2: Partial<Plotly.RangeSelectorButton>,
-): Partial<Plotly.RangeSelector> {
+    button1: NonNullable<NonNullable<Plotly.LayoutAxis["rangeselector"]>["buttons"]>[number],
+    button2: NonNullable<NonNullable<Plotly.LayoutAxis["rangeselector"]>["buttons"]>[number],
+): NonNullable<Plotly.LayoutAxis["rangeselector"]> {
     return {
         x: -0.045,
         y: -0.62,
@@ -351,17 +349,19 @@ function populate_messages_sent_over_time(raw_data: unknown): void {
     function make_traces(
         dates: Date[],
         values: DataByUserType<number[]>,
-        type: Plotly.PlotType,
+        type: "bar" | "scatter",
         date_formatter: DateFormatter,
-    ): DataByUserType<Partial<Plotly.PlotData>> {
+    ): DataByUserType<Plotly.BarData | Plotly.ScatterData> {
         const text = dates.map((date) => date_formatter(date));
-        const common: Partial<Plotly.PlotData> = {
+        const common: Plotly.BarData | Plotly.ScatterData = {
             x: dates,
             type,
             hoverinfo: "none",
             text,
-            textposition: "none",
         };
+        if (common.type === "bar") {
+            common.textposition = "none";
+        }
         return {
             human: {
                 // 5062a0
@@ -386,7 +386,7 @@ function populate_messages_sent_over_time(raw_data: unknown): void {
         };
     }
 
-    const layout: Partial<Plotly.Layout> = {
+    const layout: Plotly.Layout = {
         barmode: "group",
         width: 750,
         height: 400,
@@ -422,8 +422,9 @@ function populate_messages_sent_over_time(raw_data: unknown): void {
             .querySelector<Plotly.PlotlyHTMLElement>("#id_messages_sent_over_time")!
             .on("plotly_hover", (data) => {
                 $("#hoverinfo").show();
+                assert(data.points[0]?.data.type === "bar");
                 document.querySelector("#hover_date")!.textContent =
-                    data.points[0]!.data.text[data.points[0]!.pointNumber]!;
+                    data.points[0].data.text![data.points[0].pointNumber]!;
                 const values: Plotly.Datum[] = [null, null, null];
                 for (const trace of data.points) {
                     values[trace.curveNumber] = trace.y;
@@ -552,8 +553,8 @@ function populate_messages_sent_over_time(raw_data: unknown): void {
     let clicked_cumulative = false;
 
     function draw_or_update_plot(
-        rangeselector: Partial<Plotly.RangeSelector>,
-        traces: DataByUserType<Partial<Plotly.PlotData>>,
+        rangeselector: NonNullable<Plotly.LayoutAxis["rangeselector"]>,
+        traces: DataByUserType<Plotly.BarData | Plotly.ScatterData>,
         last_value_is_partial: boolean,
         initial_draw: boolean,
     ): void {
@@ -590,7 +591,9 @@ function populate_messages_sent_over_time(raw_data: unknown): void {
                 traces.human,
                 traces.bot,
             ]);
-            void Plotly.relayout("id_messages_sent_over_time", layout);
+            // Spread into an object literal, which TypeScript lets match
+            // the attribute path index signatures of Plotly.LayoutUpdate.
+            void Plotly.relayout("id_messages_sent_over_time", {...layout});
         }
         $("#id_messages_sent_over_time").attr(
             "last_value_is_partial",
@@ -712,10 +715,10 @@ function populate_messages_sent_by_client(raw_data: unknown): void {
         trace: {
             x: number[];
         };
-        trace_annotations: Partial<Plotly.PlotData>;
+        trace_annotations: Plotly.BarData | Plotly.ScatterData;
     };
 
-    const layout: Partial<Plotly.Layout> = {
+    const layout: Plotly.Layout = {
         width: 750,
         // height set in draw_plot()
         margin: {l: 10, r: 10, b: 40, t: 10},
@@ -772,7 +775,6 @@ function populate_messages_sent_by_client(raw_data: unknown): void {
                 y: plot_data.labels,
                 type: "bar",
                 orientation: "h",
-                textinfo: "text",
                 hoverinfo: "none",
                 marker: {color: "#537c5e"},
             },
@@ -872,7 +874,7 @@ function populate_messages_sent_by_message_type(raw_data: unknown): void {
     }
 
     type PlotDataByMessageType = {
-        trace: Partial<Plotly.PieData>;
+        trace: Plotly.PieData;
         total_html: string;
     };
 
@@ -1012,7 +1014,7 @@ function populate_number_of_users(raw_data: unknown): void {
         {count: 6, label: $t({defaultMessage: "Last 6 months"}), step: "month"},
     );
 
-    const layout: Partial<Plotly.Layout> = {
+    const layout: Plotly.Layout = {
         width: 750,
         height: 370,
         margin: {l: 40, r: 10, b: 40, t: 0},
@@ -1030,7 +1032,10 @@ function populate_number_of_users(raw_data: unknown): void {
 
     const text = end_dates.map((date) => format_date(date, false));
 
-    function make_traces(values: Plotly.Datum[], type: Plotly.PlotType): Partial<Plotly.PlotData> {
+    function make_traces(
+        values: Plotly.Datum[],
+        type: "bar" | "scatter",
+    ): Plotly.BarData | Plotly.ScatterData {
         return {
             x: end_dates,
             y: values,
@@ -1046,9 +1051,10 @@ function populate_number_of_users(raw_data: unknown): void {
         document
             .querySelector<Plotly.PlotlyHTMLElement>("#id_number_of_users")!
             .on("plotly_hover", (data) => {
+                assert(data.points[0]?.data.type === "scatter");
                 $("#users_hover_info").show();
                 document.querySelector("#users_hover_date")!.textContent =
-                    data.points[0]!.data.text[data.points[0]!.pointNumber]!;
+                    data.points[0].data.text![data.points[0].pointNumber]!;
                 const values: Plotly.Datum[] = [null, null, null];
                 for (const trace of data.points) {
                     values[trace.curveNumber] = trace.y;
@@ -1125,17 +1131,19 @@ function populate_messages_read_over_time(raw_data: unknown): void {
     function make_traces(
         dates: Date[],
         values: DataByEveryoneMe<number[]>,
-        type: Plotly.PlotType,
+        type: "bar" | "scatter",
         date_formatter: DateFormatter,
-    ): DataByEveryoneMe<Partial<Plotly.PlotData>> {
+    ): DataByEveryoneMe<Plotly.BarData | Plotly.ScatterData> {
         const text = dates.map((date) => date_formatter(date));
-        const common: Partial<Plotly.PlotData> = {
+        const common: Plotly.BarData | Plotly.ScatterData = {
             x: dates,
             type,
             hoverinfo: "none",
             text,
-            textposition: "none",
         };
+        if (common.type === "bar") {
+            common.textposition = "none";
+        }
         return {
             everyone: {
                 name: $t({defaultMessage: "Everyone"}),
@@ -1152,7 +1160,7 @@ function populate_messages_read_over_time(raw_data: unknown): void {
         };
     }
 
-    const layout: Partial<Plotly.Layout> = {
+    const layout: Plotly.Layout = {
         barmode: "group",
         width: 750,
         height: 400,
@@ -1187,9 +1195,10 @@ function populate_messages_read_over_time(raw_data: unknown): void {
         document
             .querySelector<Plotly.PlotlyHTMLElement>("#id_messages_read_over_time")!
             .on("plotly_hover", (data) => {
+                assert(data.points[0]?.data.type === "bar");
                 $("#read_hover_info").show();
                 document.querySelector("#read_hover_date")!.textContent =
-                    data.points[0]!.data.text[data.points[0]!.pointNumber]!;
+                    data.points[0].data.text![data.points[0].pointNumber]!;
                 const values: Plotly.Datum[] = [null, null];
                 for (const trace of data.points) {
                     values[trace.curveNumber] = trace.y;
@@ -1305,8 +1314,8 @@ function populate_messages_read_over_time(raw_data: unknown): void {
     let clicked_cumulative = false;
 
     function draw_or_update_plot(
-        rangeselector: Partial<Plotly.RangeSelector>,
-        traces: DataByEveryoneMe<Partial<Plotly.PlotData>>,
+        rangeselector: NonNullable<Plotly.LayoutAxis["rangeselector"]>,
+        traces: DataByEveryoneMe<Plotly.BarData | Plotly.ScatterData>,
         last_value_is_partial: boolean,
         initial_draw: boolean,
     ): void {
@@ -1340,7 +1349,8 @@ function populate_messages_read_over_time(raw_data: unknown): void {
         } else {
             void Plotly.deleteTraces("id_messages_read_over_time", [0, 1]);
             void Plotly.addTraces("id_messages_read_over_time", [traces.me, traces.everyone]);
-            void Plotly.relayout("id_messages_read_over_time", layout);
+            // See the relayout call for messages sent over time.
+            void Plotly.relayout("id_messages_read_over_time", {...layout});
         }
         $("#id_messages_read_over_time").attr(
             "last_value_is_partial",
