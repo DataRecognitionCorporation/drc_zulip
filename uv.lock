@@ -5761,15 +5761,15 @@ wheels = [
 
 [[package]]
 name = "types-requests-oauthlib"
-version = "2.0.0.20260610"
+version = "2.0.0.20261006"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "requests" },
     { name = "types-oauthlib" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/ea/c826ce3b221a2492f9188bc50dc79d871ba4f3044f3a1a951ac82df38090/types_requests_oauthlib-2.0.0.20260610.tar.gz", hash = "sha256:367b8c41abf4d97cdea86bbd6723d92ad8e13b8c6c7c09474e2889a3a4df25b7", size = 11275, upload-time = "2026-06-10T06:11:36.434Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/a1/b7943dafd5029584e0af5b605b5d69d520787e3da1b1db5ae5965dfed646/types_requests_oauthlib-2.0.0.20261006.tar.gz", hash = "sha256:403e0d65251b2238c90d2171f8f984e22aa895b5d67c4960b85bab731a6885fe", size = 11816, upload-time = "2026-10-06T08:15:54.734Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e3/52/c91b7e86f341ee7de9f8581a471be517da1aa7ca8ac3e785524ffba8a41a/types_requests_oauthlib-2.0.0.20260610-py3-none-any.whl", hash = "sha256:fd6467243d15310437c86be0c466047af5d8b2d6851040bc1efff8fa0a8e694c", size = 14330, upload-time = "2026-06-10T06:11:35.659Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/c1/3688982f84a49193c1ad101e68445c919430e8e4546ae79bed34b402cba7/types_requests_oauthlib-2.0.0.20261006-py3-none-any.whl", hash = "sha256:90213603c84551305fbd8cdab394acf0c82b9416f212136065d2323a8592368b", size = 14403, upload-time = "2026-10-06T08:15:53.844Z" },
 ]
 
 [[package]]
