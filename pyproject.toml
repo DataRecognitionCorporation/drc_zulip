@@ -1,7 +1,7 @@
 [project]
 name = "zulip-server"
 version = "0.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 
 [dependency-groups]
 prod = [
@@ -52,7 +52,7 @@ prod = [
   "django-bitfield",
 
   # Needed for Android push notifications
-  "firebase-admin<7.7.0",  # 7.7.0 deprecates Message.token, which we use
+  "firebase-admin<7.5.0",  # 7.5.0 deprecates Message.token, which we use
 
   # Needed for the email mirror
   "html2text",
