@@ -52,7 +52,7 @@ prod = [
   "django-bitfield",
 
   # Needed for Android push notifications
-  "firebase-admin",
+  "firebase-admin<7.7.0",  # 7.7.0 deprecates Message.token, which we use
 
   # Needed for the email mirror
   "html2text",
