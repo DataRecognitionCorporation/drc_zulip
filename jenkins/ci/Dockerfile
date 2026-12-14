@@ -21,6 +21,12 @@ RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
   && chown -R github:github /home/github
 USER github
 
+# Chrome for Puppeteer needs libasound.so.2. On Ubuntu 22.04 the JRE that
+# tools/provision installs depended on it; on 24.04 nothing installs it.
+RUN sudo apt-get update \
+  && sudo apt-get install --yes --no-install-recommends libasound2t64 \
+  && sudo rm -rf /var/lib/apt/lists/*
+
 # The uv cache is in the image and the virtualenv is in the Jenkins
 # workspace, which are different filesystems, so uv can't hardlink.
 ENV UV_LINK_MODE=copy
