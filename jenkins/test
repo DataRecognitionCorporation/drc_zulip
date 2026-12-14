@@ -25,6 +25,10 @@ import groovy.transform.Field
 // Loaded by the Tests stage.
 def testSuite
 
+// Set when the Dedupe stage pushed a commit, so this build skips the tests of
+// the superseded commit; the push starts a build of the new one.
+@Field boolean pushedDedupe = false
+
 pipeline {
   // Only loads the test suites, waits for their pods, and reports the GitHub
   // check, so it needs no zulip-ci container. The production build runs in a
@@ -47,7 +51,28 @@ pipeline {
   }
 
   stages {
+    // Dependabot updates pnpm-lock.yaml but never runs pnpm dedupe
+    // (dependabot/dependabot-core#9763), so its npm updates often fail the
+    // "pnpm dedupe" suite. Dedupe and push the lockfile to the pull request
+    // instead. Dependabot stops rebasing a pull request once it has another
+    // commit; "@dependabot recreate" replaces it, and this stage runs again.
+    stage('Dedupe') {
+      when {
+        expression { env.CHANGE_BRANCH?.startsWith('dependabot/npm_and_yarn/') }
+      }
+      steps {
+        script {
+          pushedDedupe = dedupePnpmLockfile()
+          if (pushedDedupe) {
+            currentBuild.description = 'Pushed pnpm dedupe; the new commit is tested in the next build.'
+          }
+        }
+      }
+    }
     stage('Tests') {
+      when {
+        expression { !pushedDedupe }
+      }
       options {
         timeout(time: 3, unit: 'HOURS')
       }
@@ -92,4 +117,48 @@ Map productionBuild() {
       '''],
     ],
   ]
+}
+
+// Runs pnpm dedupe on the head of the pull request's branch, not the merge
+// commit that the build checks out, and pushes the result as a new commit.
+// Returns whether it pushed. The push is a fast-forward, so it fails rather
+// than overwrite the branch if Dependabot moved it in the meantime.
+boolean dedupePnpmLockfile() {
+  boolean pushed = false
+  drc_k8_node(templates: [
+    [name: 'zulip-ci', isDefault: true, config: [cpu: '2', memory: '4Gi', version: ZULIP_CI_IMAGE_VERSION]]
+  ]) {
+    checkout scm
+    String result = sh(label: 'pnpm dedupe', returnStdout: true, script: '''#!/bin/bash
+      set -euo pipefail
+      # As in jenkins/test-suite.groovy's shellSetup: the image's pnpm store
+      # is under the passwd entry's home directory.
+      HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
+      export HOME
+      git fetch --no-tags origin "+refs/heads/$CHANGE_BRANCH:refs/remotes/origin/$CHANGE_BRANCH" >&2
+      git checkout --quiet -B dedupe "origin/$CHANGE_BRANCH"
+      pnpm dedupe --ignore-scripts >&2
+      changed="$(git status --porcelain)"
+      if [ -z "$changed" ]; then
+        echo unchanged
+        exit 0
+      fi
+      if [ "$changed" != " M pnpm-lock.yaml" ]; then
+        echo "pnpm dedupe changed files other than pnpm-lock.yaml:" >&2
+        echo "$changed" >&2
+        exit 1
+      fi
+      git -c user.name='drc-workflow[bot]' \\
+        -c user.email='drc-workflow[bot]@users.noreply.github.com' \\
+        commit --quiet -m 'dependencies: Run pnpm dedupe.' \\
+        -m 'Dependabot does not run pnpm dedupe; committed by jenkins/test.' \\
+        pnpm-lock.yaml
+      echo changed
+    ''').trim()
+    if (result == 'changed') {
+      drc_gitPushToRemote(branch: env.CHANGE_BRANCH)
+      pushed = true
+    }
+  }
+  return pushed
 }
