@@ -52,7 +52,7 @@ prod = [
   "django-bitfield",
 
   # Needed for Android push notifications
-  "firebase-admin<7.5.0",  # 7.5.0 deprecates Message.token, which we use
+  "firebase-admin<7.9.0",  # 7.5.0 deprecates Message.token, which we use
 
   # Needed for the email mirror
   "html2text",
@@ -65,7 +65,7 @@ prod = [
   "pyjwt",
 
   # Needed to access RabbitMQ
-  "pika<1.5",  # 1.5.0 deprecates BlockingConnection, which we use
+  "pika<1.6",  # 1.5.0 deprecates BlockingConnection, which we use
 
   # Needed to access our database
   "psycopg2",
@@ -178,7 +178,7 @@ prod = [
   "pybreaker",
 
   # Runtime monkeypatching of django-stubs generics
-  "django-stubs-ext<6.1.0",  # 6.1.0 requires Python ≥ 3.11
+  "django-stubs-ext<6.2.0",  # 6.1.0 requires Python ≥ 3.11
 
   # Structured data representation with parsing.
   "pydantic",
@@ -224,7 +224,7 @@ docs = [
   # Needed to build RTD docs
   "sphinx<8.2",  # 8.2.0 requires Python ≥ 3.11
   "sphinx-rtd-theme",
-  "sphinx-design<0.7",  # 0.7.0 requires Python ≥ 3.11
+  "sphinx-design<0.9",  # 0.7.0 requires Python ≥ 3.11
   # Needed for copybutton
   "sphinx-copybutton",
   # Needed to build Markdown docs
@@ -297,7 +297,7 @@ dev = [
   "mypy[faster-cache]",
 
   "boto3-stubs[s3,ses,sns,sqs]",
-  "django-stubs<6.1.0",  # 6.1.0 requires Python ≥ 3.11
+  "django-stubs<6.2.0",  # 6.1.0 requires Python ≥ 3.11
   "google-re2-stubs",
   "lxml-stubs",
   "SQLAlchemy[mypy]",
