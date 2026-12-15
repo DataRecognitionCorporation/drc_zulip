@@ -503,8 +503,8 @@ importers:
         specifier: ^6.0.1
         version: 6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1)
       preact:
-        specifier: ^10.24.3
-        version: 10.29.1
+        specifier: ^11.3.0
+        version: 11.3.0
       prettier:
         specifier: ~3.10.2
         version: 3.10.2
@@ -7911,8 +7911,21 @@ packages:
     resolution: {integrity: sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==}
     engines: {node: '>=20'}
 
-  preact@10.29.1:
-    resolution: {integrity: sha512-gQCLc/vWroE8lIpleXtdJhTFDogTdZG9AjMUpVkDf2iTCNwYNWA+u16dL41TqUDJO4gm2IgrcMv3uTpjd4Pwmg==}
+  preact@10.29.8:
+    resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
+    peerDependencies:
+      preact-render-to-string: '>=5'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
+
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
+    peerDependencies:
+      preact-render-to-string: '>=6.7.0'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
 
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
@@ -13003,6 +13016,8 @@ snapshots:
       '@uppy/utils': 7.2.0
       namespace-emitter: 2.0.1
       p-retry: 6.2.1
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/core@5.2.0':
     dependencies:
@@ -13013,7 +13028,9 @@ snapshots:
       mime-match: 1.0.2
       namespace-emitter: 2.0.1
       nanoid: 5.1.16
-      preact: 10.29.1
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/dashboard@5.1.1(@uppy/core@5.2.0)':
     dependencies:
@@ -13025,15 +13042,19 @@ snapshots:
       classnames: 2.5.1
       lodash: 4.18.1
       nanoid: 5.1.16
-      preact: 10.29.1
+      preact: 10.29.8
       shallow-equal: 3.1.0
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/image-editor@4.2.0(@uppy/core@5.2.0)':
     dependencies:
       '@uppy/core': 5.2.0
       '@uppy/utils': 7.2.0
       cropperjs: 1.6.2
-      preact: 10.29.1
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/provider-views@5.2.2(@uppy/core@5.2.0)':
     dependencies:
@@ -13043,7 +13064,9 @@ snapshots:
       lodash: 4.18.1
       nanoid: 5.1.16
       p-queue: 8.1.1
-      preact: 10.29.1
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/store-default@5.0.0': {}
 
@@ -13052,6 +13075,8 @@ snapshots:
       '@uppy/core': 5.2.0
       '@uppy/utils': 7.2.0
       exifr: 7.1.3
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/tus@5.1.1(@uppy/core@5.2.0)':
     dependencies:
@@ -13059,11 +13084,15 @@ snapshots:
       '@uppy/core': 5.2.0
       '@uppy/utils': 7.2.0
       tus-js-client: 4.3.1
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@uppy/utils@7.2.0':
     dependencies:
       lodash: 4.18.1
-      preact: 10.29.1
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@volar/kit@2.4.31(typescript@6.0.2)':
     dependencies:
@@ -18454,7 +18483,9 @@ snapshots:
 
   powershell-utils@0.2.1: {}
 
-  preact@10.29.1: {}
+  preact@10.29.8: {}
+
+  preact@11.3.0: {}
 
   prelude-ls@1.2.1: {}
 
