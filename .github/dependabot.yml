@@ -68,6 +68,15 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 3
+    # See the uv ignore list above for when to remove an entry.
+    ignore:
+      - dependency-name: "cldr-annotations-full"
+        # 49 renames emoji in tools/setup/emoji/emoji_names.py when it is
+        # regenerated (e.g. :flag_st_helena:). Upstream 12.x stays on 48.
+        versions: [">=49"]
+      - dependency-name: "cldr-annotations-derived-full"
+        # Kept in step with cldr-annotations-full.
+        versions: [">=49"]
     groups:
       npm-minor-patch:
         patterns: ["*"]
