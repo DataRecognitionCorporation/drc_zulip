@@ -224,7 +224,7 @@ docs = [
   # Needed to build RTD docs
   "sphinx<8.2",  # 8.2.0 requires Python ≥ 3.11
   "sphinx-rtd-theme",
-  "sphinx-design<0.7",  # 0.7.0 requires Python ≥ 3.11
+  "sphinx-design<0.9",  # 0.7.0 requires Python ≥ 3.11
   # Needed for copybutton
   "sphinx-copybutton",
   # Needed to build Markdown docs
