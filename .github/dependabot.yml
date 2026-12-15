@@ -39,6 +39,13 @@ updates:
         # 1.5 deprecates BlockingConnection and TornadoConnection
         # (zerver/lib/queue.py).
         versions: [">=1.5"]
+      - dependency-name: "django-stubs"
+        # 6.1 types APIs that Django 5.2 lacks, such as sendtestemail's
+        # using= (mypy fails on zerver/management/commands/send_test_email.py).
+        versions: [">=6.1"]
+      - dependency-name: "django-stubs-ext"
+        # Kept in step with django-stubs; 6.1 also changes monkeypatch().
+        versions: [">=6.1"]
     groups:
       python-minor-patch:
         patterns: ["*"]
