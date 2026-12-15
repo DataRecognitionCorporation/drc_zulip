@@ -23,6 +23,22 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 3
+    # Versions that break Zulip until its code is adapted. Dependabot raises
+    # the matching upper bounds in pyproject.toml rather than respecting them,
+    # so they are ignored here too. These also apply to security updates.
+    # Remove an entry once the code no longer depends on the old behavior,
+    # usually when upstream Zulip upgrades the package.
+    ignore:
+      - dependency-name: "markdown"
+        # 3.11 removes inlinepatterns.NOT_STRONG_RE (zerver/lib/markdown).
+        versions: [">=3.11"]
+      - dependency-name: "firebase-admin"
+        # 7.5 deprecates Message.token (zilencer/lib/push_notifications.py).
+        versions: [">=7.5"]
+      - dependency-name: "pika"
+        # 1.5 deprecates BlockingConnection and TornadoConnection
+        # (zerver/lib/queue.py).
+        versions: [">=1.5"]
     groups:
       python-minor-patch:
         patterns: ["*"]

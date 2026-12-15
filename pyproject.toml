@@ -16,7 +16,7 @@ prod = [
   "jinja2",
 
   # Needed for Markdown processing
-  "markdown",
+  "markdown<3.11",  # 3.11 removes inlinepatterns.NOT_STRONG_RE, which zerver/lib/markdown uses
   "pygments",
   "jsx-lexer",
   "uri-template",
