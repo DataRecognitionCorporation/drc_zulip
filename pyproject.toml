@@ -178,7 +178,7 @@ prod = [
   "pybreaker",
 
   # Runtime monkeypatching of django-stubs generics
-  "django-stubs-ext<6.2.0",  # 6.1.0 requires Python ≥ 3.11
+  "django-stubs-ext<6.1.0",  # keep in step with django-stubs
 
   # Structured data representation with parsing.
   "pydantic",
@@ -297,7 +297,7 @@ dev = [
   "mypy[faster-cache]",
 
   "boto3-stubs[s3,ses,sns,sqs]",
-  "django-stubs<6.2.0",  # 6.1.0 requires Python ≥ 3.11
+  "django-stubs<6.1.0",  # 6.1.0 types APIs Django 5.2 lacks (sendtestemail using=)
   "google-re2-stubs",
   "lxml-stubs",
   "SQLAlchemy[mypy]",
