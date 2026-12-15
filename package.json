@@ -134,7 +134,7 @@
     "astro-eslint-parser": "^3.2.0",
     "babel-plugin-istanbul": "^8.0.0",
     "callsites": "^4.2.0",
-    "cldr-annotations-derived-full": "^48.0.0",
+    "cldr-annotations-derived-full": "^49.0.0",
     "cldr-annotations-full": "^48.0.0",
     "confusing-browser-globals": "^1.0.11",
     "css.escape": "^1.5.1",
