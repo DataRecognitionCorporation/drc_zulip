@@ -29,7 +29,7 @@ prod = [
   "pyvips",
 
   # Needed for building complex DB queries
-  "sqlalchemy==1.4.*",
+  "sqlalchemy==2.1.*",
   "greenlet",
 
   # Needed for S3 file uploads and other AWS tools
