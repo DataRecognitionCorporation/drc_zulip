@@ -5792,11 +5792,11 @@ wheels = [
 
 [[package]]
 name = "types-uwsgi"
-version = "2.0.0.20260518"
+version = "2.0.0.20261122"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b3/f9/2bdee60539cbe3d53abe05ce92a10fa0d25ec4eaba2bae2f8f698f7ba031/types_uwsgi-2.0.0.20260518.tar.gz", hash = "sha256:93f68c5d52a20d67fd770e8d14782b98cdfc1920a4af9dc29ac39b5c49946094", size = 11442, upload-time = "2026-05-18T06:04:42.601Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/7f/56060d06976fd4e35a8d22f8b107d909a59c38ac77e1ef89ed2660f86a39/types_uwsgi-2.0.0.20261122.tar.gz", hash = "sha256:48d4aaa70d4bdf5adcd8f65d8bb1a7e7c3ccf85d3e2e064ae20e256a08df5211", size = 11654, upload-time = "2026-11-22T08:59:00.727Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/92/5e/8eae5b16a7233079fd762f05630a51de63c3d9f487fa14bfc4329081b803/types_uwsgi-2.0.0.20260518-py3-none-any.whl", hash = "sha256:35d39e94d00e343057e80940af99763c5ce5d30b9489b6a1809762dbcf07695a", size = 12168, upload-time = "2026-05-18T06:04:41.837Z" },
+    { url = "https://files.pythonhosted.org/packages/96/f4/faee67acf092809f82b9c3755840d80a26773c6759cdb1f96742447a79db/types_uwsgi-2.0.0.20261122-py3-none-any.whl", hash = "sha256:639c6694594b28d3b3ab7851e2c8e8e8df1b4b5599447099c77dc5470759271f", size = 12205, upload-time = "2026-11-22T08:59:00.03Z" },
 ]
 
 [[package]]
