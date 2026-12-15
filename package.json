@@ -131,7 +131,7 @@
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",
     "@typescript-eslint/utils": "^8.75.0",
-    "astro-eslint-parser": "^1.2.2",
+    "astro-eslint-parser": "^3.2.0",
     "babel-plugin-istanbul": "^8.0.0",
     "callsites": "^4.2.0",
     "cldr-annotations-derived-full": "^48.0.0",
