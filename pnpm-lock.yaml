@@ -304,8 +304,8 @@ importers:
         specifier: ^7.2.5
         version: 7.2.5
       uri-template-lite:
-        specifier: ^23.4.0
-        version: 23.4.0
+        specifier: ^26.11.0
+        version: 26.11.0
       url-loader:
         specifier: ^4.1.1
         version: 4.1.1(webpack@5.113.0)
@@ -9371,8 +9371,8 @@ packages:
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
-  uri-template-lite@23.4.0:
-    resolution: {integrity: sha512-JsAjquFMpSyZRWAUQguhHIRuh4jb/xDhwQyb1/7C42YLJgkc5WoBF3UkRRM1QtL6Vr9xBa9fB7q3xPzXRwvuUA==}
+  uri-template-lite@26.11.0:
+    resolution: {integrity: sha512-IIwqiOEMe4EeEs6B72TRQXBvCNxQKb+CPtq1LOm9ZIrw9jOOU0ijxLGR4WwedVlUiG0OLzoBv0LR0LDxM2GCiA==}
 
   url-extras@0.1.0:
     resolution: {integrity: sha512-8tzwTeXFPuX/5PHuCDQE5Dd9Ts4rwoq2t9aIT+HS4iAVpmj5l4Ao7Q+BuuFjvWRqrLswBhQDk8O96ZicgCqQqw==}
@@ -20417,7 +20417,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  uri-template-lite@23.4.0: {}
+  uri-template-lite@26.11.0: {}
 
   url-extras@0.1.0: {}
 
