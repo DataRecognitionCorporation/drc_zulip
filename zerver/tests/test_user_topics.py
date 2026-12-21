@@ -718,41 +718,46 @@ class RestrictTopicMutingTest(ZulipTestCase):
         data = {"stream_id": stream.id, "topic": "restricted", "visibility_policy": policy}
         return self.api_post(user, "/api/v1/user_topics", data)
 
-    def test_guests_cannot_mute_topics(self) -> None:
-        user = self.example_user("polonius")
-        stream = get_stream("Verona", user.realm)
-        result = self.set_visibility_policy(user, UserTopic.VisibilityPolicy.MUTED)
-        self.assert_json_error(result, "Insufficient permission")
-
-        result = self.api_patch(
-            user,
-            "/api/v1/users/me/subscriptions/muted_topics",
-            {"stream_id": stream.id, "topic": "restricted", "op": "add"},
-        )
-        self.assert_json_error(result, "Insufficient permission")
-        self.assertFalse(
-            topic_has_visibility_policy(
-                user, stream.id, "restricted", UserTopic.VisibilityPolicy.MUTED
-            )
-        )
-
-        # Unmuting and following remain allowed.
-        do_set_user_topic_visibility_policy(
-            user, stream, "restricted", visibility_policy=UserTopic.VisibilityPolicy.MUTED
-        )
-        for policy in [UserTopic.VisibilityPolicy.UNMUTED, UserTopic.VisibilityPolicy.INHERIT]:
-            self.assert_json_success(self.set_visibility_policy(user, policy))
-
-    def test_members_and_moderators_can_mute_topics(self) -> None:
-        for user in [self.example_user("hamlet"), self.example_user("shiva")]:
+    def test_members_and_guests_cannot_mute_topics(self) -> None:
+        # Muting hides the topic, so members cannot mute either (PAS-512).
+        for user in [self.example_user("hamlet"), self.example_user("polonius")]:
             stream = get_stream("Verona", user.realm)
             result = self.set_visibility_policy(user, UserTopic.VisibilityPolicy.MUTED)
-            self.assert_json_success(result)
-            self.assertTrue(
+            self.assert_json_error(result, "Insufficient permission")
+
+            result = self.api_patch(
+                user,
+                "/api/v1/users/me/subscriptions/muted_topics",
+                {"stream_id": stream.id, "topic": "restricted", "op": "add"},
+            )
+            self.assert_json_error(result, "Insufficient permission")
+            self.assertFalse(
                 topic_has_visibility_policy(
                     user, stream.id, "restricted", UserTopic.VisibilityPolicy.MUTED
                 )
             )
+
+            # Unmuting and following remain allowed.
+            do_set_user_topic_visibility_policy(
+                user, stream, "restricted", visibility_policy=UserTopic.VisibilityPolicy.MUTED
+            )
+            for policy in [
+                UserTopic.VisibilityPolicy.UNMUTED,
+                UserTopic.VisibilityPolicy.FOLLOWED,
+                UserTopic.VisibilityPolicy.INHERIT,
+            ]:
+                self.assert_json_success(self.set_visibility_policy(user, policy))
+
+    def test_moderators_can_mute_topics(self) -> None:
+        user = self.example_user("shiva")
+        stream = get_stream("Verona", user.realm)
+        result = self.set_visibility_policy(user, UserTopic.VisibilityPolicy.MUTED)
+        self.assert_json_success(result)
+        self.assertTrue(
+            topic_has_visibility_policy(
+                user, stream.id, "restricted", UserTopic.VisibilityPolicy.MUTED
+            )
+        )
 
 
 class AutomaticallyFollowTopicsTests(ZulipTestCase):

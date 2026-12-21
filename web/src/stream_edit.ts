@@ -307,7 +307,7 @@ export function stream_settings(sub: StreamSubscription): StreamSetting[] {
             !settings_data.is_drc_hidden_channel_notification_setting(setting) &&
             (setting !== "is_muted" ||
                 sub.is_muted ||
-                !settings_data.user_has_drc_channel_mute_restrictions()),
+                !settings_data.user_has_drc_mute_restrictions()),
     );
 
     return visible_settings_labels.map(([setting, label]) => {

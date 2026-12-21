@@ -13,7 +13,7 @@ from zerver.lib.streams import (
     access_stream_by_name,
     access_stream_to_remove_visibility_policy_by_id,
     access_stream_to_remove_visibility_policy_by_name,
-    check_can_mute_topics,
+    check_can_mute_channels_and_topics,
     check_for_exactly_one_stream_arg,
 )
 from zerver.lib.typed_endpoint import typed_endpoint
@@ -29,7 +29,7 @@ def mute_topic(
     topic_name: str,
     date_muted: datetime,
 ) -> None:
-    check_can_mute_topics(user_profile)
+    check_can_mute_channels_and_topics(user_profile)
 
     if stream_name is not None:
         (stream, _sub) = access_stream_by_name(user_profile, stream_name)
@@ -107,7 +107,7 @@ def update_user_topic(
     ],
 ) -> HttpResponse:
     if visibility_policy == UserTopic.VisibilityPolicy.MUTED:
-        check_can_mute_topics(user_profile)
+        check_can_mute_channels_and_topics(user_profile)
 
     if visibility_policy == UserTopic.VisibilityPolicy.INHERIT:
         error = _("Invalid channel ID")
