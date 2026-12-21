@@ -478,7 +478,9 @@ class ChannelSubscriptionPermissionTest(ZulipTestCase):
 
         stream = self.subscribe(self.example_user("iago"), "private_stream", invite_only=True)
 
-        check_user_can_subscribe(desdemona, f"Unable to access channel ({stream.name}).")
+        # DRC: Organization administrators and owners can always subscribe
+        # to private channels.
+        check_user_can_subscribe(desdemona)
         check_user_can_subscribe(shiva, f"Unable to access channel ({stream.name}).")
         check_user_can_subscribe(hamlet, f"Unable to access channel ({stream.name}).")
         check_user_can_subscribe(othello, f"Unable to access channel ({stream.name}).")
@@ -502,7 +504,7 @@ class ChannelSubscriptionPermissionTest(ZulipTestCase):
             stream, "can_subscribe_group", hamletcharacters_group, acting_user=othello
         )
         check_user_can_subscribe(shiva, f"Unable to access channel ({stream.name}).")
-        check_user_can_subscribe(desdemona, f"Unable to access channel ({stream.name}).")
+        check_user_can_subscribe(desdemona)
         check_user_can_subscribe(othello, f"Unable to access channel ({stream.name}).")
         check_user_can_subscribe(hamlet)
 
@@ -540,7 +542,7 @@ class ChannelSubscriptionPermissionTest(ZulipTestCase):
         check_user_can_subscribe(shiva, f"Unable to access channel ({stream.name}).")
         check_user_can_subscribe(hamlet, f"Unable to access channel ({stream.name}).")
         check_user_can_subscribe(othello, f"Unable to access channel ({stream.name}).")
-        check_user_can_subscribe(desdemona, f"Unable to access channel ({stream.name}).")
+        check_user_can_subscribe(desdemona)
 
     def test_can_remove_subscribers_group(self) -> None:
         realm = get_realm("zulip")

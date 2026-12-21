@@ -1801,11 +1801,11 @@ test("can_subscribe_others", ({override}) => {
     assert.equal(stream_data.can_subscribe_others(sub), false);
     sub.can_add_subscribers_group = nobody_group.id;
 
-    // User with administrator privileges cannot subscribe others to a
+    // DRC: User with administrator privileges can subscribe others to a
     // private channel they are not subscribed to.
     override(current_user, "is_admin", true);
     initialize_and_override_current_user(admin_user_id, override);
-    assert.equal(stream_data.can_subscribe_others(sub), false);
+    assert.equal(stream_data.can_subscribe_others(sub), true);
     override(current_user, "is_admin", false);
     sub.can_administer_channel_group = students.id;
     initialize_and_override_current_user(test_user.user_id, override);
@@ -2473,8 +2473,9 @@ run_test("can_toggle_subscription", ({override}) => {
     social.invite_only = true;
     assert.equal(stream_data.can_toggle_subscription(social), false);
 
+    // DRC: Admins can join private channels they are not subscribed to.
     override(current_user, "is_admin", true);
-    assert.equal(stream_data.can_toggle_subscription(social), false);
+    assert.equal(stream_data.can_toggle_subscription(social), true);
 
     override(current_user, "is_admin", false);
 
@@ -2508,6 +2509,25 @@ run_test("can_toggle_subscription with DRC restrictions", ({override}) => {
 
     override(current_user, "is_admin", true);
     assert.equal(stream_data.can_toggle_subscription(social), true);
+
+    // Admins can join, and add others to, an unsubscribed private
+    // channel whose permission groups are all "Nobody"; moderators and
+    // members cannot. Admins still have no content access to it.
+    override(realm, "realm_can_add_subscribers_group", nobody_group.id);
+    social.subscribed = false;
+    social.invite_only = true;
+    assert.equal(stream_data.can_toggle_subscription(social), true);
+    assert.equal(stream_data.can_subscribe_others(social), true);
+    assert.equal(stream_data.has_content_access(social), false);
+
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", true);
+    assert.equal(stream_data.can_toggle_subscription(social), false);
+    assert.equal(stream_data.can_subscribe_others(social), false);
+
+    override(current_user, "is_moderator", false);
+    assert.equal(stream_data.can_toggle_subscription(social), false);
+    assert.equal(stream_data.can_subscribe_others(social), false);
 });
 
 run_test("can_archive_stream", ({override}) => {
