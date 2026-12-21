@@ -33,6 +33,8 @@
             <div class="large-window-alert-notification-container">
                 <div class="stream_change_property_info alert-notification"></div>
             </div>
+            {{!-- DRC: Members and guests cannot subscribe or unsubscribe themselves. --}}
+            {{#unless ../has_drc_channel_restrictions}}
             <div class="sub_unsub_button_wrapper inline-block {{#unless should_display_subscription_button }}cannot-subscribe-tooltip{{/unless}}" data-tooltip-template-id="cannot-subscribe-tooltip-template">
                 <template id="cannot-subscribe-tooltip-template">
                     <span>
@@ -52,6 +54,7 @@
                     </span>
                 </button>
             </div>
+            {{/unless}}
             {{> ../components/action_button
               icon="eye"
               variant="subtle"

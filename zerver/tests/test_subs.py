@@ -5917,6 +5917,12 @@ class RestrictChannelControlsTest(ZulipTestCase):
     def test_members_can_set_channel_notifications(self) -> None:
         hamlet = self.example_user("hamlet")
         self.subscribe(hamlet, "Denmark")
-        for property in ["desktop_notifications", "audible_notifications"]:
+        # The settings members get in channel settings > Personal (PAS-512).
+        for property in [
+            "desktop_notifications",
+            "audible_notifications",
+            "wildcard_mentions_notify",
+            "pin_to_top",
+        ]:
             self.assert_json_success(self.set_property_via_api(hamlet, property, True))
             self.assertTrue(getattr(get_subscription("Denmark", hamlet), property))

@@ -227,6 +227,11 @@ function get_sub_for_target(target: HTMLElement): StreamSubscription {
 
 export function open_edit_panel_for_row(stream_row: HTMLElement): void {
     const sub = get_sub_for_target(stream_row);
+    // DRC: Members can only open channels they are subscribed to (PAS-512).
+    if (!stream_data.can_open_drc_channel_settings(sub.stream_id)) {
+        empty_right_panel();
+        return;
+    }
 
     $(".stream-row.active").removeClass("active");
     stream_settings_components.show_subs_pane.settings(sub);
@@ -295,7 +300,12 @@ export function stream_settings(sub: StreamSubscription): StreamSetting[] {
     const check_realm_setting =
         settings_config.all_notifications(user_settings).disabled_notification_settings;
 
-    return settings_labels.map(([setting, label]) => {
+    // DRC: Members never see per-channel Mobile or Email notifications (PAS-512).
+    const visible_settings_labels = settings_labels.filter(
+        ([setting]) => !settings_data.is_drc_hidden_channel_notification_setting(setting),
+    );
+
+    return visible_settings_labels.map(([setting, label]) => {
         const parsed_realm_setting = realm_labels_schema.safeParse(setting);
         const realm_setting = parsed_realm_setting.success
             ? check_realm_setting[parsed_realm_setting.data]

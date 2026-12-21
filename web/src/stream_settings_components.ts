@@ -80,6 +80,7 @@ export function set_right_panel_title(sub: StreamSubscription): void {
                 sub: settings_sub,
                 title_icon_color,
                 preview_url,
+                has_drc_channel_restrictions: settings_data.user_has_drc_channel_restrictions(),
             }),
         )
         .toggleClass("new-channel-members-title", false);

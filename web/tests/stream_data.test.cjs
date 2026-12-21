@@ -2510,6 +2510,44 @@ run_test("can_toggle_subscription with DRC restrictions", ({override}) => {
     assert.equal(stream_data.can_toggle_subscription(social), true);
 });
 
+run_test("can_open_drc_channel_settings", ({override}) => {
+    const subscribed = {
+        subscribed: true,
+        name: "subscribed",
+        stream_id: 301,
+        is_archived: false,
+    };
+    const unsubscribed = {
+        subscribed: false,
+        name: "unsubscribed",
+        stream_id: 302,
+        is_archived: false,
+    };
+    const archived = {
+        subscribed: true,
+        name: "archived",
+        stream_id: 303,
+        is_archived: true,
+    };
+    stream_data.add_sub_for_tests(subscribed);
+    stream_data.add_sub_for_tests(unsubscribed);
+    stream_data.add_sub_for_tests(archived);
+
+    // Moderators and admins can open any channel's settings.
+    assert.ok(stream_data.can_open_drc_channel_settings(unsubscribed.stream_id));
+
+    // Members can only open channels they are subscribed to.
+    override(current_user, "is_moderator", false);
+    assert.ok(stream_data.can_open_drc_channel_settings(subscribed.stream_id));
+    assert.ok(!stream_data.can_open_drc_channel_settings(unsubscribed.stream_id));
+    assert.ok(!stream_data.can_open_drc_channel_settings(archived.stream_id));
+    assert.ok(!stream_data.can_open_drc_channel_settings(999));
+
+    // Guests cannot open channel settings.
+    override(current_user, "is_guest", true);
+    assert.ok(!stream_data.can_open_drc_channel_settings(subscribed.stream_id));
+});
+
 run_test("can_archive_stream", ({override}) => {
     const social = {
         subscribed: false,

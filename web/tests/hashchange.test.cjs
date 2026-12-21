@@ -44,7 +44,8 @@ const {Filter} = zrequire("../src/filter");
 const {set_current_user} = zrequire("state_data");
 const {initialize_user_settings} = zrequire("user_settings");
 
-set_current_user({});
+const current_user = {};
+set_current_user(current_user);
 const user_settings = {};
 initialize_user_settings({user_settings});
 
@@ -312,13 +313,42 @@ run_test("hash_interactions", ({override, override_rewire}) => {
         [ui_report, "error"],
     ]);
 
-    // DRC: Members and guests cannot open the channels overlay.
+    // DRC: Guests cannot open the channels overlay.
     override(settings_data, "user_has_drc_channel_restrictions", () => true);
+    override(current_user, "is_guest", true);
     window.location.hash = "#channels/subscribed";
 
     helper.clear_events();
     $window_stub.trigger("hashchange");
     helper.assert_events([]);
+
+    // DRC: Members can open the Subscribed list and the settings of
+    // channels they are subscribed to, but cannot browse or create channels.
+    override(current_user, "is_guest", false);
+    const unsubscribed = make_stream({name: "unsubscribed", stream_id: 101, subscribed: false});
+    stream_data.add_sub_for_tests(unsubscribed);
+    for (const hash of ["#channels/subscribed", "#channels/100/devel/personal"]) {
+        window.location.hash = hash;
+
+        helper.clear_events();
+        $window_stub.trigger("hashchange");
+        helper.assert_events([
+            [overlays, "close_for_hash_change"],
+            [stream_settings_ui, "launch"],
+        ]);
+    }
+    for (const hash of [
+        "#channels/all",
+        "#channels/available",
+        "#channels/new",
+        "#channels/101/unsubscribed/personal",
+    ]) {
+        window.location.hash = hash;
+
+        helper.clear_events();
+        $window_stub.trigger("hashchange");
+        helper.assert_events([]);
+    }
 
     override(settings_data, "user_has_drc_channel_restrictions", () => false);
     window.location.hash = "#channels/subscribed";

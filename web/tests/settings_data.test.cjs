@@ -194,12 +194,13 @@ run_test("user_has_drc_notification_restrictions", ({override}) => {
 run_test("filter_drc_notification_table_columns", ({override}) => {
     const columns = ["visual", "audio", "mobile", "email", "all_mentions"];
 
-    // Members and guests see only the Desktop visual and audible columns.
+    // Members and guests never see the Mobile and Email columns (PAS-512).
     override(current_user, "is_admin", false);
     override(current_user, "is_moderator", false);
     assert.deepEqual(settings_data.filter_drc_notification_table_columns(columns), [
         "visual",
         "audio",
+        "all_mentions",
     ]);
 
     override(current_user, "is_moderator", true);
@@ -208,6 +209,19 @@ run_test("filter_drc_notification_table_columns", ({override}) => {
     override(current_user, "is_moderator", false);
     override(current_user, "is_admin", true);
     assert.deepEqual(settings_data.filter_drc_notification_table_columns(columns), columns);
+});
+
+run_test("is_drc_hidden_channel_notification_setting", ({override}) => {
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", false);
+    assert.ok(settings_data.is_drc_hidden_channel_notification_setting("push_notifications"));
+    assert.ok(settings_data.is_drc_hidden_channel_notification_setting("email_notifications"));
+    assert.ok(!settings_data.is_drc_hidden_channel_notification_setting("desktop_notifications"));
+    assert.ok(!settings_data.is_drc_hidden_channel_notification_setting("is_muted"));
+
+    override(current_user, "is_moderator", true);
+    assert.ok(!settings_data.is_drc_hidden_channel_notification_setting("push_notifications"));
+    assert.ok(!settings_data.is_drc_hidden_channel_notification_setting("email_notifications"));
 });
 
 run_test("user_has_drc_profile_tab_restrictions", ({override}) => {
