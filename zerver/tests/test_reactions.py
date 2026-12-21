@@ -327,7 +327,9 @@ class PASAnnouncementsReactionTest(ZulipTestCase):
         for user in self.users_to_check():
             result = self.api_post(user, f"/api/v1/messages/{message_id}/reactions", reaction_info)
             self.assert_json_error(result, self.error)
-            self.assertFalse(Reaction.objects.filter(user_profile=user).exists())
+            self.assertFalse(
+                Reaction.objects.filter(user_profile=user, message_id=message_id).exists()
+            )
 
     def test_emoji_picker_and_keyboard_shortcut(self) -> None:
         # The web app's emoji picker, its message actions menu, and the
