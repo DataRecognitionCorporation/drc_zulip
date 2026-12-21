@@ -91,7 +91,7 @@
     "uri-template-lite": "^26.11.0",
     "url-loader": "^4.1.1",
     "webfonts-loader": "^8.0.0",
-    "webpack": "^5.114.0",
+    "webpack": "^5.113.0",
     "webpack-bundle-tracker": "^3.2.4",
     "webpack-cli": "^7.3.3",
     "zod": "^4.6.7"
