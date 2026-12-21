@@ -446,7 +446,9 @@ export function get_invite_stream_data(): StreamSubscription[] {
     const streams = [];
     const all_subs = get_unsorted_subs();
     for (const sub of all_subs) {
-        if (!sub.is_archived && can_subscribe_others(sub)) {
+        // DRC: can_subscribe_others lets admins through without content
+        // access, but the invite endpoint still requires it.
+        if (!sub.is_archived && has_content_access(sub) && can_subscribe_others(sub)) {
             streams.push(sub);
         }
     }
@@ -720,6 +722,11 @@ export function can_toggle_subscription(sub: StreamSubscription): boolean {
     if (settings_data.user_has_drc_channel_restrictions()) {
         return false;
     }
+    // DRC: Organization administrators can join private channels they
+    // are not subscribed to; see filter_stream_authorization_for_adding_subscribers.
+    if (current_user.is_admin) {
+        return true;
+    }
     return can_toggle_subscription_ignoring_drc_restrictions(sub);
 }
 
@@ -804,6 +811,13 @@ export function can_view_subscribers(sub: StreamSubscription): boolean {
 }
 
 export function can_subscribe_others(sub: StreamSubscription): boolean {
+    // DRC: Organization administrators can add users to private channels
+    // they are not subscribed to; see
+    // filter_stream_authorization_for_adding_subscribers.
+    if (current_user.is_admin) {
+        return true;
+    }
+
     if (!has_content_access(sub)) {
         return false;
     }

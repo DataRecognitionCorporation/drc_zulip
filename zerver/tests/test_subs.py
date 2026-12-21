@@ -3056,7 +3056,9 @@ class StreamAdminTest(ZulipTestCase):
         priv_stream = self.set_up_stream_for_archiving(
             "privstream", subscribed=False, invite_only=True
         )
-        self.archive_stream(priv_stream, expect_can_subscribe=False)
+        # DRC: Realm admins can subscribe to private channels they are not
+        # in, so they can subscribe to the archived channel.
+        self.archive_stream(priv_stream)
 
     def test_updating_stream_folder(self) -> None:
         iago = self.example_user("iago")
@@ -4898,8 +4900,11 @@ class SubscriptionAPITest(ZulipTestCase):
 
         test_user_ids = [user.id for user in test_users]
 
+        # DRC: 19 rather than upstream's 20, since desdemona is an owner
+        # and filter_stream_authorization_for_adding_subscribers skips the
+        # content access query for admins.
         with (
-            self.assert_database_query_count(20),
+            self.assert_database_query_count(19),
             self.assert_memcached_count(11),
             mock.patch("zerver.views.streams.send_user_subscribed_and_new_channel_notifications"),
         ):
@@ -5920,3 +5925,65 @@ class RestrictChannelControlsTest(ZulipTestCase):
         for property in ["desktop_notifications", "audible_notifications"]:
             self.assert_json_success(self.set_property_via_api(hamlet, property, True))
             self.assertTrue(getattr(get_subscription("Denmark", hamlet), property))
+
+
+@override_settings(RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS=True)
+class AdminPrivateChannelAccessTest(ZulipTestCase):
+    # DRC: Organization administrators and owners can join private
+    # channels they are not in, and add other users to them, even when
+    # the channel's permission groups are all "Nobody" (as the 12.x
+    # upgrade migrations left every existing channel).
+    def make_locked_private_stream(self) -> Stream:
+        stream = self.make_stream("locked", invite_only=True)
+        nobody_group = NamedUserGroup.objects.get(
+            name=SystemGroups.NOBODY, realm_for_sharding=stream.realm, is_system_group=True
+        )
+        for setting_name in [
+            "can_administer_channel_group",
+            "can_add_subscribers_group",
+            "can_subscribe_group",
+        ]:
+            do_change_stream_group_based_setting(
+                stream, setting_name, nobody_group, acting_user=self.example_user("iago")
+            )
+        return stream
+
+    def test_admins_and_owners_can_subscribe_themselves(self) -> None:
+        stream = self.make_locked_private_stream()
+        for user in [self.example_user("iago"), self.example_user("desdemona")]:
+            self.assert_json_success(self.subscribe_via_post(user, [stream.name]))
+            self.assertIn(user, self.users_subscribed_to_stream(stream.name, stream.realm))
+
+    def test_admin_can_add_other_users(self) -> None:
+        stream = self.make_locked_private_stream()
+        iago = self.example_user("iago")
+        hamlet = self.example_user("hamlet")
+        result = self.subscribe_via_post(
+            iago, [stream.name], {"principals": orjson.dumps([hamlet.id]).decode()}
+        )
+        self.assert_json_success(result)
+        self.assertIn(hamlet, self.users_subscribed_to_stream(stream.name, stream.realm))
+        self.assertNotIn(iago, self.users_subscribed_to_stream(stream.name, stream.realm))
+
+    def test_non_admins_still_cannot_subscribe(self) -> None:
+        stream = self.make_locked_private_stream()
+        othello = self.example_user("othello")
+        access_error = f"Unable to access channel ({stream.name})."
+        for user, error in [
+            (self.example_user("shiva"), access_error),
+            (self.example_user("hamlet"), access_error),
+            (self.example_user("polonius"), "Not allowed for guest users"),
+        ]:
+            result = self.subscribe_via_post(user, [stream.name], allow_fail=True)
+            self.assert_json_error(result, error)
+
+            result = self.subscribe_via_post(
+                user,
+                [stream.name],
+                {"principals": orjson.dumps([othello.id]).decode()},
+                allow_fail=True,
+            )
+            self.assert_json_error(result, error)
+
+        subscribers = self.users_subscribed_to_stream(stream.name, stream.realm)
+        self.assertEqual(subscribers, [])

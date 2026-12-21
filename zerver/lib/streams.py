@@ -1554,11 +1554,19 @@ def filter_stream_authorization_for_adding_subscribers(
         )
 
     user_group_membership_details = UserGroupMembershipDetails(user_recursive_group_ids=None)
-    content_access_streams = get_content_access_streams(
-        user_profile,
-        streams,
-        user_group_membership_details,
-    )
+    if user_profile.is_realm_admin:
+        # DRC: Organization administrators and owners can join any
+        # channel in their realm and add other users to it, including
+        # private channels they are not subscribed to, as on DRC's 9.2
+        # fork. This applies only to subscribing; it does not give
+        # admins content access to private channels elsewhere.
+        content_access_streams = list(streams)
+    else:
+        content_access_streams = get_content_access_streams(
+            user_profile,
+            streams,
+            user_group_membership_details,
+        )
     content_access_stream_ids = {stream.id for stream in content_access_streams}
 
     streams_to_which_user_cannot_add_subscribers: list[Stream] = []
