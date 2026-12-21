@@ -380,14 +380,14 @@ test("basics", ({override}) => {
     assert.deepEqual(sorted_sections[4].inactive_streams, [inactive.stream_id]);
 
     // The first and last sections are invariant. The intermediate sections
-    // are arranged by the `order` field in the channel folder object.
+    // are arranged alphabetically by folder name.
     assert.deepEqual(stream_list_sort.section_ids(), [
         "pinned-streams",
-        backend_folder.id.toString(), // order 2
-        frontend_folder.id.toString(), // order 3
+        backend_folder.id.toString(),
+        frontend_folder.id.toString(),
         "normal-streams",
         // This folder is at the bottom because no active + unmuted streams,
-        // despite being order 1.
+        // despite sorting before "Frontend" by name.
         expect_demoted_folder.id.toString(),
     ]);
 

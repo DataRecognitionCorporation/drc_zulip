@@ -246,11 +246,11 @@ run_test("nested folders", () => {
         project.id,
     ]);
 
-    // Tree order: each parent immediately followed by its descendants, then the
-    // next root; siblings ordered by `order`.
+    // Tree order: each parent immediately followed by its descendants;
+    // siblings sorted by name, so "Other" comes before "Project".
     assert.deepEqual(
         channel_folders.get_channel_folders_in_tree_order().map((folder) => folder.id),
-        [project.id, subproject.id, identifier.id, other_root.id],
+        [other_root.id, project.id, subproject.id, identifier.id],
     );
 
     // Descendants are every folder nested anywhere below the given one.
@@ -263,6 +263,64 @@ run_test("nested folders", () => {
     ]);
     assert.deepEqual(channel_folders.get_channel_folder_descendant_ids(identifier.id), []);
     assert.deepEqual(channel_folders.get_channel_folder_descendant_ids(other_root.id), []);
+});
+
+run_test("tree order sorts folders alphabetically at each level", () => {
+    let next_id = 100;
+    const make_folder = (name, parent_id = null) => {
+        next_id += 1;
+        return {
+            name,
+            description: "",
+            rendered_description: "",
+            creator_id: null,
+            date_created: next_id,
+            id: next_id,
+            is_archived: false,
+            // `order` matches creation order, which must not decide the
+            // sidebar order.
+            order: next_id,
+            parent_id,
+        };
+    };
+    // Created in the order they showed up in the sidebar before PAS-505.
+    const dnu736 = make_folder("DNU736");
+    const eal280ft = make_folder("EAL280FT");
+    const ega614ft = make_folder("EGA614FT");
+    const pas = make_folder("PAS");
+    const eak = make_folder("EAK120 & EAK121 FT");
+    const pas_zeta = make_folder("zeta", pas.id);
+    const pas_alpha = make_folder("Alpha", pas.id);
+    channel_folders.initialize({
+        channel_folders: [dnu736, eal280ft, ega614ft, pas, eak, pas_zeta, pas_alpha],
+    });
+
+    const tree_order_names = () =>
+        channel_folders.get_channel_folders_in_tree_order().map((folder) => folder.name);
+
+    // Top level A-Z; children stay under their parent, also A-Z, ignoring case.
+    assert.deepEqual(tree_order_names(), [
+        "DNU736",
+        "EAK120 & EAK121 FT",
+        "EAL280FT",
+        "EGA614FT",
+        "PAS",
+        "Alpha",
+        "zeta",
+    ]);
+
+    // A newly created folder takes its alphabetical place, not the end.
+    channel_folders.add(make_folder("bravo"));
+    assert.deepEqual(tree_order_names(), [
+        "bravo",
+        "DNU736",
+        "EAK120 & EAK121 FT",
+        "EAL280FT",
+        "EGA614FT",
+        "PAS",
+        "Alpha",
+        "zeta",
+    ]);
 });
 
 run_test("folders with accessible channels include nested parents", () => {

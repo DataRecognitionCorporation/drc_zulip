@@ -135,12 +135,15 @@ export function get_channel_folder_ancestor_ids(folder_id: number): number[] {
 }
 
 // Active folders in depth-first pre-order: each folder is immediately followed
-// by its descendants, with siblings ordered by their `order` field. This is the
+// by its descendants, with siblings sorted alphabetically by name. This is the
 // order folder sections should appear in the sidebar so that the nesting reads
 // as a tree.
 export function get_channel_folders_in_tree_order(): ChannelFolder[] {
     const folders_by_parent = new Map<number | null, ChannelFolder[]>();
-    for (const folder of get_channel_folders()) {
+    const folders_by_name = get_channel_folders().toSorted((folder_a, folder_b) =>
+        util.strcmp(folder_a.name, folder_b.name),
+    );
+    for (const folder of folders_by_name) {
         const siblings = folders_by_parent.get(folder.parent_id) ?? [];
         siblings.push(folder);
         folders_by_parent.set(folder.parent_id, siblings);
