@@ -428,10 +428,32 @@ export function can_user_manage_folder(): boolean {
     return current_user.is_admin;
 }
 
-// DRC: Members and guests cannot mute channels or topics, subscribe or
-// unsubscribe themselves, or open the channel settings overlay.
+// DRC: Members and guests cannot subscribe or unsubscribe themselves, or
+// open the channel settings overlay.
 export function user_has_drc_channel_restrictions(): boolean {
     return !current_user.is_admin && !current_user.is_moderator;
+}
+
+// DRC: Guests cannot mute channels or topics; members can (PAS-508).
+export function user_has_drc_mute_restrictions(): boolean {
+    return current_user.is_guest;
+}
+
+// DRC: Guests can only change the notification sound in Personal settings >
+// Notifications; members also get the sections above "Mobile message
+// notifications" (PAS-508).
+export function user_has_drc_notification_restrictions(): boolean {
+    return !page_params.is_spectator && current_user.is_guest;
+}
+
+// DRC: Members only see the Desktop visual and audible columns of the
+// notification triggers tables, never Mobile, Email or @all (PAS-508).
+// Every row lists the desktop visual and audible settings first.
+export function filter_drc_notification_table_columns<T>(columns: T[]): T[] {
+    if (!user_has_drc_settings_restrictions()) {
+        return columns;
+    }
+    return columns.slice(0, 2);
 }
 
 // DRC: Members and guests get a reduced settings UI, cannot open

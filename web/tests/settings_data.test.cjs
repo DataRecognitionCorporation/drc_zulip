@@ -167,6 +167,49 @@ run_test("user_has_drc_settings_restrictions", ({override}) => {
     assert.equal(settings_data.user_has_drc_settings_restrictions(), false);
 });
 
+run_test("user_has_drc_mute_restrictions", ({override}) => {
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", false);
+    override(current_user, "is_guest", true);
+    assert.equal(settings_data.user_has_drc_mute_restrictions(), true);
+
+    override(current_user, "is_guest", false);
+    assert.equal(settings_data.user_has_drc_mute_restrictions(), false);
+});
+
+run_test("user_has_drc_notification_restrictions", ({override}) => {
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", false);
+    override(current_user, "is_guest", true);
+    assert.equal(settings_data.user_has_drc_notification_restrictions(), true);
+
+    page_params.is_spectator = true;
+    assert.equal(settings_data.user_has_drc_notification_restrictions(), false);
+    page_params.is_spectator = false;
+
+    override(current_user, "is_guest", false);
+    assert.equal(settings_data.user_has_drc_notification_restrictions(), false);
+});
+
+run_test("filter_drc_notification_table_columns", ({override}) => {
+    const columns = ["visual", "audio", "mobile", "email", "all_mentions"];
+
+    // Members and guests see only the Desktop visual and audible columns.
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", false);
+    assert.deepEqual(settings_data.filter_drc_notification_table_columns(columns), [
+        "visual",
+        "audio",
+    ]);
+
+    override(current_user, "is_moderator", true);
+    assert.deepEqual(settings_data.filter_drc_notification_table_columns(columns), columns);
+
+    override(current_user, "is_moderator", false);
+    override(current_user, "is_admin", true);
+    assert.deepEqual(settings_data.filter_drc_notification_table_columns(columns), columns);
+});
+
 run_test("user_has_drc_profile_tab_restrictions", ({override}) => {
     override(current_user, "is_admin", false);
     override(current_user, "is_moderator", false);
