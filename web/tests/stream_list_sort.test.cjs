@@ -57,7 +57,7 @@ const backend_folder = {
     order: 2,
     parent_id: null,
 };
-const expect_demoted_folder = {
+const empty_folder = {
     name: "Empty",
     description: "This folder has no active or unmuted channels",
     rendered_description: "<p>This folder has no active or unmuted channels</p>",
@@ -146,7 +146,7 @@ const muted = make_stream({
     pin_to_top: false,
     is_recently_active: true,
     is_muted: true,
-    folder_id: expect_demoted_folder.id,
+    folder_id: empty_folder.id,
 });
 const inactive = make_stream({
     subscribed: true,
@@ -155,11 +155,11 @@ const inactive = make_stream({
     pin_to_top: false,
     is_recently_active: false,
     is_muted: false,
-    folder_id: expect_demoted_folder.id,
+    folder_id: empty_folder.id,
 });
 
 channel_folders.initialize({
-    channel_folders: [frontend_folder, backend_folder, expect_demoted_folder],
+    channel_folders: [frontend_folder, backend_folder, empty_folder],
 });
 
 function add_all_subs() {
@@ -351,12 +351,12 @@ test("basics", ({override}) => {
     assert.deepEqual(sorted_sections[0].section_title, "translated: PINNED CHANNELS");
     assert.deepEqual(sorted_sections[1].id, backend_folder.id.toString());
     assert.deepEqual(sorted_sections[1].section_title, "BACKEND");
-    assert.deepEqual(sorted_sections[2].id, frontend_folder.id.toString());
-    assert.deepEqual(sorted_sections[2].section_title, "FRONTEND");
-    assert.deepEqual(sorted_sections[3].id, "normal-streams");
-    assert.deepEqual(sorted_sections[3].section_title, "translated: OTHER");
-    assert.deepEqual(sorted_sections[4].id, expect_demoted_folder.id.toString());
-    assert.deepEqual(sorted_sections[4].section_title, "EMPTY");
+    assert.deepEqual(sorted_sections[2].id, empty_folder.id.toString());
+    assert.deepEqual(sorted_sections[2].section_title, "EMPTY");
+    assert.deepEqual(sorted_sections[3].id, frontend_folder.id.toString());
+    assert.deepEqual(sorted_sections[3].section_title, "FRONTEND");
+    assert.deepEqual(sorted_sections[4].id, "normal-streams");
+    assert.deepEqual(sorted_sections[4].section_title, "translated: OTHER");
 
     // If both `pin_to_top` is true and folder_id is set, as in
     // the channel `scalene`, then the channel ends up in the pinned
@@ -369,26 +369,24 @@ test("basics", ({override}) => {
     ]);
     assert.deepEqual(sorted_sections[1].muted_streams, []);
     assert.deepEqual(sorted_sections[1].inactive_streams, []);
-    assert.deepEqual(sorted_sections[2].default_visible_streams, [fast_tortoise.stream_id]);
-    assert.deepEqual(sorted_sections[2].muted_streams, [muted_active.stream_id]);
-    assert.deepEqual(sorted_sections[2].inactive_streams, [pneumonia.stream_id]);
-    assert.deepEqual(sorted_sections[3].default_visible_streams, [clarinet.stream_id]);
-    assert.deepEqual(sorted_sections[3].muted_streams, []);
-    assert.deepEqual(sorted_sections[3].inactive_streams, []);
-    assert.deepEqual(sorted_sections[4].default_visible_streams, []);
-    assert.deepEqual(sorted_sections[4].muted_streams, [muted.stream_id]);
-    assert.deepEqual(sorted_sections[4].inactive_streams, [inactive.stream_id]);
+    assert.deepEqual(sorted_sections[2].default_visible_streams, []);
+    assert.deepEqual(sorted_sections[2].muted_streams, [muted.stream_id]);
+    assert.deepEqual(sorted_sections[2].inactive_streams, [inactive.stream_id]);
+    assert.deepEqual(sorted_sections[3].default_visible_streams, [fast_tortoise.stream_id]);
+    assert.deepEqual(sorted_sections[3].muted_streams, [muted_active.stream_id]);
+    assert.deepEqual(sorted_sections[3].inactive_streams, [pneumonia.stream_id]);
+    assert.deepEqual(sorted_sections[4].default_visible_streams, [clarinet.stream_id]);
+    assert.deepEqual(sorted_sections[4].muted_streams, []);
+    assert.deepEqual(sorted_sections[4].inactive_streams, []);
 
-    // The first and last sections are invariant. The intermediate sections
-    // are arranged alphabetically by folder name.
+    // Folder sections are arranged alphabetically by folder name, and "OTHER"
+    // is always last, even below a folder with no active, unmuted channels.
     assert.deepEqual(stream_list_sort.section_ids(), [
         "pinned-streams",
         backend_folder.id.toString(),
+        empty_folder.id.toString(),
         frontend_folder.id.toString(),
         "normal-streams",
-        // This folder is at the bottom because no active + unmuted streams,
-        // despite sorting before "Frontend" by name.
-        expect_demoted_folder.id.toString(),
     ]);
 
     // Only show other channels
@@ -466,6 +464,17 @@ test("current_section_id_for_stream", ({override}) => {
             subtree_has_streams: true,
         },
         {
+            folder_id: 3,
+            id: "3",
+            inactive_streams: [11],
+            muted_streams: [10],
+            order: 1,
+            section_title: "EMPTY",
+            default_visible_streams: [],
+            depth: 0,
+            subtree_has_streams: true,
+        },
+        {
             folder_id: 1,
             id: "1",
             inactive_streams: [3],
@@ -484,17 +493,6 @@ test("current_section_id_for_stream", ({override}) => {
             section_title: "translated: OTHER",
             default_visible_streams: [4],
             depth: 0,
-        },
-        {
-            folder_id: 3,
-            id: "3",
-            inactive_streams: [11],
-            muted_streams: [10],
-            order: 1,
-            section_title: "EMPTY",
-            default_visible_streams: [],
-            depth: 0,
-            subtree_has_streams: true,
         },
     ]);
 });
