@@ -177,6 +177,23 @@ run_test("user_has_drc_mute_restrictions", ({override}) => {
     assert.equal(settings_data.user_has_drc_mute_restrictions(), false);
 });
 
+run_test("user_has_drc_channel_mute_restrictions", ({override}) => {
+    override(current_user, "is_admin", false);
+    override(current_user, "is_moderator", false);
+    override(current_user, "is_guest", true);
+    assert.equal(settings_data.user_has_drc_channel_mute_restrictions(), true);
+
+    override(current_user, "is_guest", false);
+    assert.equal(settings_data.user_has_drc_channel_mute_restrictions(), true);
+
+    override(current_user, "is_moderator", true);
+    assert.equal(settings_data.user_has_drc_channel_mute_restrictions(), false);
+
+    override(current_user, "is_moderator", false);
+    override(current_user, "is_admin", true);
+    assert.equal(settings_data.user_has_drc_channel_mute_restrictions(), false);
+});
+
 run_test("user_has_drc_notification_restrictions", ({override}) => {
     override(current_user, "is_admin", false);
     override(current_user, "is_moderator", false);

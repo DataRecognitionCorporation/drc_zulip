@@ -5894,30 +5894,31 @@ class RestrictChannelControlsTest(ZulipTestCase):
         self.unsubscribe(shiva, "Denmark")
         self.assert_json_success(self.subscribe_via_post(shiva, ["Denmark"]))
 
-    def test_guests_cannot_mute_channels(self) -> None:
-        polonius = self.example_user("polonius")
-        self.subscribe(polonius, "Denmark")
-        result = self.set_property_via_api(polonius, "is_muted", True)
-        self.assert_json_error(result, "Insufficient permission")
-        result = self.set_property_via_api(polonius, "in_home_view", False)
-        self.assert_json_error(result, "Insufficient permission")
-        self.assertFalse(get_subscription("Denmark", polonius).is_muted)
-
-        # Unmuting a channel that was muted before the restriction is allowed.
-        sub = get_subscription("Denmark", polonius)
-        sub.is_muted = True
-        sub.save()
-        self.assert_json_success(self.set_property_via_api(polonius, "is_muted", False))
-        self.assertFalse(get_subscription("Denmark", polonius).is_muted)
-
-    def test_members_and_moderators_can_mute_channels(self) -> None:
-        for user in [self.example_user("hamlet"), self.example_user("shiva")]:
+    def test_members_and_guests_cannot_mute_channels(self) -> None:
+        # Muting hides the channel, so members cannot mute either (PAS-512).
+        for user in [self.example_user("hamlet"), self.example_user("polonius")]:
             self.subscribe(user, "Denmark")
-            self.assert_json_success(self.set_property_via_api(user, "is_muted", True))
-            self.assertTrue(get_subscription("Denmark", user).is_muted)
+            result = self.set_property_via_api(user, "is_muted", True)
+            self.assert_json_error(result, "Insufficient permission")
+            result = self.set_property_via_api(user, "in_home_view", False)
+            self.assert_json_error(result, "Insufficient permission")
+            self.assertFalse(get_subscription("Denmark", user).is_muted)
+
+            # Unmuting a channel that was muted before the restriction is allowed.
+            sub = get_subscription("Denmark", user)
+            sub.is_muted = True
+            sub.save()
             self.assert_json_success(self.set_property_via_api(user, "is_muted", False))
-            self.assert_json_success(self.set_property_via_api(user, "in_home_view", False))
-            self.assertTrue(get_subscription("Denmark", user).is_muted)
+            self.assertFalse(get_subscription("Denmark", user).is_muted)
+
+    def test_moderators_can_mute_channels(self) -> None:
+        shiva = self.example_user("shiva")
+        self.subscribe(shiva, "Denmark")
+        self.assert_json_success(self.set_property_via_api(shiva, "is_muted", True))
+        self.assertTrue(get_subscription("Denmark", shiva).is_muted)
+        self.assert_json_success(self.set_property_via_api(shiva, "is_muted", False))
+        self.assert_json_success(self.set_property_via_api(shiva, "in_home_view", False))
+        self.assertTrue(get_subscription("Denmark", shiva).is_muted)
 
     def test_members_can_set_channel_notifications(self) -> None:
         hamlet = self.example_user("hamlet")
