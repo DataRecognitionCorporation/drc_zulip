@@ -537,8 +537,7 @@ BLOCK_EMAIL_TO_NON_ADMIN_USERS: bool = True
 REMOVE_CHANNELS_ON_USER_DEACTIVATION: bool = True
 
 # DRC: if True, human members and guests may not subscribe or unsubscribe
-# themselves or mute channels, and human guests may not mute topics;
-# administrators and moderators can.
+# themselves, or mute channels or topics; administrators and moderators can.
 RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS: bool = True
 
 # DRC: if True, human members and guests may not set a status, turn on
