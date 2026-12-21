@@ -778,9 +778,14 @@ def check_can_manage_own_channel_controls(user_profile: UserProfile) -> None:
     raise JsonableError(_("Insufficient permission"))
 
 
-def check_can_mute_channels_and_topics(user_profile: UserProfile) -> None:
-    # DRC: human guests may not mute channels or topics; members can
-    # (PAS-508).
+def check_can_mute_channels(user_profile: UserProfile) -> None:
+    # DRC: human members and guests may not mute channels, because muting
+    # hides the channel (PAS-512).
+    check_can_manage_own_channel_controls(user_profile)
+
+
+def check_can_mute_topics(user_profile: UserProfile) -> None:
+    # DRC: human guests may not mute topics; members can (PAS-508).
     if user_profile.is_guest:
         check_can_manage_own_channel_controls(user_profile)
 

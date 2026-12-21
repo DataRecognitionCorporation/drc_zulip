@@ -435,9 +435,15 @@ export function user_has_drc_channel_restrictions(): boolean {
     return !current_user.is_admin && !current_user.is_moderator;
 }
 
-// DRC: Guests cannot mute channels or topics; members can (PAS-508).
+// DRC: Guests cannot mute topics; members can (PAS-508).
 export function user_has_drc_mute_restrictions(): boolean {
     return current_user.is_guest;
+}
+
+// DRC: Members and guests cannot mute channels, because muting hides the
+// channel; they can still unmute one (PAS-512).
+export function user_has_drc_channel_mute_restrictions(): boolean {
+    return user_has_drc_channel_restrictions();
 }
 
 // DRC: Guests can only change the notification sound in Personal settings >
