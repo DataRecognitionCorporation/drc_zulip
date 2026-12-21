@@ -1,6 +1,6 @@
 <form class="notification-settings-form">
-    {{!-- DRC: Members and guests can only change the notification sound. --}}
-    {{#unless has_drc_settings_restrictions}}
+    {{!-- DRC: Guests can only change the notification sound. --}}
+    {{#unless has_drc_notification_restrictions}}
     <div class="general_notifications {{#if for_realm_settings}}settings-subsection-parent{{else}}subsection-parent{{/if}}">
         <div class="subsection-header">
             <h3>{{t "Notification triggers" }}</h3>
@@ -15,6 +15,8 @@
                 <tr>
                     <th rowspan="2" width="30%"></th>
                     <th colspan="2" width="28%">{{t "Desktop"}}</th>
+                    {{!-- DRC: Members only get the Desktop columns. --}}
+                    {{#unless has_drc_settings_restrictions}}
                     <th rowspan="2" width="14%">
                         <span {{#if (not realm_push_notifications_enabled) }}class="control-label-disabled tippy-zulip-tooltip" data-tooltip-template-id="mobile-push-notification-tooltip-template"{{/if}}>
                             {{t "Mobile"}}
@@ -25,6 +27,7 @@
                     <th rowspan="2" width="14%">@all
                         <i class="fa fa-question-circle settings-info-icon tippy-zulip-tooltip" data-tippy-content="{{t 'Whether wildcard mentions like @all are treated as mentions for the purpose of notifications.' }}"></i>
                     </th>
+                    {{/unless}}
                 </tr>
                 <tr>
                     <th>{{t "Visual"}}</th>
@@ -144,7 +147,7 @@
 
         <div class="subsection-header">
             {{!-- DRC: The saving indicator below stays for the notification sound. --}}
-            {{#unless has_drc_settings_restrictions}}
+            {{#unless has_drc_notification_restrictions}}
             <h3>{{t "Desktop message notifications" }}
                 {{> ../help_link_widget link="/help/desktop-notifications" }}
             </h3>
@@ -152,8 +155,8 @@
             {{> settings_save_discard_widget section_name="desktop-message-settings" show_save_discard_buttons=for_realm_settings show_saving_indicator=true }}
         </div>
 
-        {{!-- DRC: Members and guests can only change the notification sound. --}}
-        {{#unless has_drc_settings_restrictions}}
+        {{!-- DRC: Guests can only change the notification sound. --}}
+        {{#unless has_drc_notification_restrictions}}
         {{#if (eq prefix "user_")}}
         <div class="desktop-notification-settings-banners banner-wrapper"></div>
         {{/if}}
@@ -200,8 +203,8 @@
             </div>
         </div>
 
-        {{!-- DRC: Members and guests can only change the notification sound. --}}
-        {{#unless has_drc_settings_restrictions}}
+        {{!-- DRC: Guests can only change the notification sound. --}}
+        {{#unless has_drc_notification_restrictions}}
         <div class="input-group">
             <label for="{{prefix}}desktop_icon_count_display" class="settings-field-label">
                 {{ settings_label.desktop_icon_count_display }}
@@ -216,7 +219,7 @@
         {{/unless}}
     </div>
 
-    {{!-- DRC: Members and guests can only change the notification sound. --}}
+    {{!-- DRC: Members and guests never see the mobile and email sections. --}}
     {{#unless has_drc_settings_restrictions}}
     <div class="mobile_notifications m-10 {{#if for_realm_settings}}settings-subsection-parent{{else}}subsection-parent{{/if}}">
 

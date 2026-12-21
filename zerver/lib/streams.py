@@ -769,13 +769,20 @@ def check_for_can_create_topic_group_violation(
 
 
 def check_can_manage_own_channel_controls(user_profile: UserProfile) -> None:
-    # DRC: human members and guests may not mute channels or topics, or
-    # subscribe or unsubscribe themselves.
+    # DRC: human members and guests may not subscribe or unsubscribe
+    # themselves.
     if not settings.RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS:
         return
     if user_profile.is_bot or user_profile.is_realm_admin or user_profile.is_moderator:
         return
     raise JsonableError(_("Insufficient permission"))
+
+
+def check_can_mute_channels_and_topics(user_profile: UserProfile) -> None:
+    # DRC: human guests may not mute channels or topics; members can
+    # (PAS-508).
+    if user_profile.is_guest:
+        check_can_manage_own_channel_controls(user_profile)
 
 
 def check_for_exactly_one_stream_arg(stream_id: int | None, stream: str | None) -> None:

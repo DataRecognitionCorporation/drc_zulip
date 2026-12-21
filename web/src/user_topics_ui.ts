@@ -171,8 +171,8 @@ export function toggle_topic_visibility_policy(
                 user_topics.all_visibility_policies.INHERIT,
                 true,
             );
-        } else if (!settings_data.user_has_drc_channel_restrictions()) {
-            // DRC: Members and guests can unmute a topic, but not mute it.
+        } else if (!settings_data.user_has_drc_mute_restrictions()) {
+            // DRC: Guests can unmute a topic, but not mute it.
             user_topics.set_user_topic_visibility_policy(
                 stream_id,
                 topic,

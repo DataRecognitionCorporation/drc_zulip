@@ -95,7 +95,9 @@ function rerender_ui(): void {
                 render_stream_specific_notification_row({
                     stream,
                     stream_specific_notification_settings:
-                        settings_config.stream_specific_notification_settings,
+                        settings_data.filter_drc_notification_table_columns(
+                            settings_config.stream_specific_notification_settings,
+                        ),
                     is_disabled:
                         settings_config.all_notifications(user_settings)
                             .disabled_notification_settings,

@@ -78,6 +78,7 @@ from zerver.lib.streams import (
     access_web_public_stream,
     channel_events_topic_name,
     check_can_manage_own_channel_controls,
+    check_can_mute_channels_and_topics,
     check_channel_creation_permissions,
     check_stream_name_available,
     create_stream_if_needed,
@@ -1394,12 +1395,12 @@ def update_subscription_properties_backend(
         property = change.property
         value = change.value
 
-        # DRC: muting is restricted; unmuting is always allowed.
+        # DRC: guests may not mute; unmuting is always allowed.
         is_mute_request = (property == "is_muted" and value is True) or (
             property == "in_home_view" and value is False
         )
         if is_mute_request:
-            check_can_manage_own_channel_controls(user_profile)
+            check_can_mute_channels_and_topics(user_profile)
         if property == "email_notifications" and value is True:
             # DRC: members and guests may not turn on email notifications.
             check_can_enable_email_notifications(user_profile)
