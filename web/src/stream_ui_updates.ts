@@ -170,6 +170,10 @@ export function initialize_cant_subscribe_popover(): void {
     const $button_wrapper = $(
         "#subscription_overlay .stream-title-buttons .sub_unsub_button_wrapper",
     );
+    // DRC: The button is not rendered for members (PAS-512).
+    if ($button_wrapper.length === 0) {
+        return;
+    }
     settings_components.initialize_disable_button_hint_popover($button_wrapper, undefined);
 }
 

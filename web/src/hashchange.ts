@@ -30,6 +30,7 @@ import * as settings_toggle from "./settings_toggle.ts";
 import * as sidebar_ui from "./sidebar_ui.ts";
 import * as spectators from "./spectators.ts";
 import {current_user} from "./state_data.ts";
+import * as stream_data from "./stream_data.ts";
 import * as stream_settings_ui from "./stream_settings_ui.ts";
 import * as ui_report from "./ui_report.ts";
 import * as user_group_edit from "./user_group_edit.ts";
@@ -261,6 +262,22 @@ function do_hashchange_normal(from_reload: boolean, restore_selected_id: boolean
     return false;
 }
 
+function is_drc_channels_hash_allowed(section: string): boolean {
+    if (!settings_data.user_has_drc_channel_restrictions()) {
+        return true;
+    }
+    if (current_user.is_guest) {
+        return false;
+    }
+    if (section === "" || section === "subscribed") {
+        return true;
+    }
+    if (!/^\d+$/.test(section)) {
+        return false;
+    }
+    return stream_data.can_open_drc_channel_settings(Number.parseInt(section, 10));
+}
+
 function do_hashchange_overlay(old_hash: string | undefined): void {
     if (old_hash === undefined) {
         // The user opened the app with an overlay hash; we need to
@@ -277,11 +294,9 @@ function do_hashchange_overlay(old_hash: string | undefined): void {
         return;
     }
 
-    // DRC: Members and guests cannot browse, create, or view settings for channels.
-    if (
-        (base === "streams" || base === "channels") &&
-        settings_data.user_has_drc_channel_restrictions()
-    ) {
+    // DRC: Members and guests cannot browse or create channels. Members can
+    // open the Personal tab of channels they are subscribed to (PAS-512).
+    if ((base === "streams" || base === "channels") && !is_drc_channels_hash_allowed(section)) {
         show_home_view();
         return;
     }

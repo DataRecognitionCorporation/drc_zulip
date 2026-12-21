@@ -997,7 +997,8 @@ function setup_page(callback: () => void): void {
 
         const $toggler_elem = toggler.get();
         $("#channels_overlay_container .list-toggler-container").prepend($toggler_elem);
-        if (current_user.is_guest) {
+        // DRC: Members cannot browse channels they are not subscribed to (PAS-512).
+        if (current_user.is_guest || settings_data.user_has_drc_channel_restrictions()) {
             toggler.disable_tab("all-streams");
             toggler.disable_tab("available");
         }
@@ -1015,14 +1016,17 @@ function setup_page(callback: () => void): void {
         );
         const realm_has_archived_channels = stream_data.get_archived_subs().length > 0;
 
+        // DRC: Members cannot create or browse channels here (PAS-512).
+        const has_drc_channel_restrictions = settings_data.user_has_drc_channel_restrictions();
         const template_data = {
             new_stream_announcements_stream_sub,
             ask_to_announce_stream: true,
             can_create_streams:
-                settings_data.user_can_create_private_streams() ||
-                settings_data.user_can_create_public_streams() ||
-                settings_data.user_can_create_web_public_streams(),
-            can_view_all_streams: !current_user.is_guest,
+                !has_drc_channel_restrictions &&
+                (settings_data.user_can_create_private_streams() ||
+                    settings_data.user_can_create_public_streams() ||
+                    settings_data.user_can_create_web_public_streams()),
+            can_view_all_streams: !current_user.is_guest && !has_drc_channel_restrictions,
             max_stream_name_length: realm.max_stream_name_length,
             max_stream_description_length: realm.max_stream_description_length,
             is_owner: current_user.is_owner,
@@ -1327,6 +1331,10 @@ export function do_open_create_stream(folder_id?: number): void {
 }
 
 export function open_create_stream(): void {
+    // DRC: Members cannot create channels (PAS-512).
+    if (settings_data.user_has_drc_channel_restrictions()) {
+        return;
+    }
     do_open_create_stream();
     browser_history.update("#channels/new");
 }

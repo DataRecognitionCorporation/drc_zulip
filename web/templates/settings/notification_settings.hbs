@@ -15,7 +15,7 @@
                 <tr>
                     <th rowspan="2" width="30%"></th>
                     <th colspan="2" width="28%">{{t "Desktop"}}</th>
-                    {{!-- DRC: Members only get the Desktop columns. --}}
+                    {{!-- DRC: Members never get the Mobile and Email columns. --}}
                     {{#unless has_drc_settings_restrictions}}
                     <th rowspan="2" width="14%">
                         <span {{#if (not realm_push_notifications_enabled) }}class="control-label-disabled tippy-zulip-tooltip" data-tooltip-template-id="mobile-push-notification-tooltip-template"{{/if}}>
@@ -24,10 +24,10 @@
                         {{> ../help_link_widget link="/help/mobile-notifications#enabling-push-notifications-for-self-hosted-servers" }}
                     </th>
                     <th rowspan="2" width="14%">{{t "Email"}}</th>
+                    {{/unless}}
                     <th rowspan="2" width="14%">@all
                         <i class="fa fa-question-circle settings-info-icon tippy-zulip-tooltip" data-tippy-content="{{t 'Whether wildcard mentions like @all are treated as mentions for the purpose of notifications.' }}"></i>
                     </th>
-                    {{/unless}}
                 </tr>
                 <tr>
                     <th>{{t "Visual"}}</th>

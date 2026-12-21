@@ -4,13 +4,17 @@ import * as browser_history from "./browser_history.ts";
 import * as components from "./components.ts";
 import * as hash_util from "./hash_util.ts";
 import {$t} from "./i18n.ts";
+import * as settings_data from "./settings_data.ts";
 import * as sub_store from "./sub_store.ts";
 
 export let toggler: components.Toggle;
 export let select_tab = "personal";
 
+// DRC: Members only get the Personal tab of channel settings (PAS-512).
+const DRC_HIDDEN_TABS = ["general", "subscribers", "permissions"];
+
 export function set_select_tab(right_side_tab: string): void {
-    select_tab = right_side_tab;
+    select_tab = settings_data.user_has_drc_channel_restrictions() ? "personal" : right_side_tab;
 }
 
 export function setup_toggler(): void {
@@ -36,4 +40,14 @@ export function setup_toggler(): void {
             $("#stream_settings").toggleClass("subscribers-tab-active", key === "subscribers");
         },
     });
+
+    if (settings_data.user_has_drc_channel_restrictions()) {
+        // Hidden tabs cannot be selected; see select_tab in components.ts.
+        for (const key of DRC_HIDDEN_TABS) {
+            toggler
+                .get()
+                .find(`.ind-tab[data-tab-key="${CSS.escape(key)}"]`)
+                .hide();
+        }
+    }
 }

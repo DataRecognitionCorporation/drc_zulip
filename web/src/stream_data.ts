@@ -1416,3 +1416,16 @@ export function rewire_set_max_channel_width_css_variable(
 ): void {
     set_max_channel_width_css_variable = value;
 }
+
+// DRC: Guests cannot open channel settings. Members can only open the
+// Personal tab of channels they are subscribed to (PAS-512).
+export function can_open_drc_channel_settings(stream_id: number): boolean {
+    if (!settings_data.user_has_drc_channel_restrictions()) {
+        return true;
+    }
+    if (current_user.is_guest) {
+        return false;
+    }
+    const sub = get_sub_by_id(stream_id);
+    return sub !== undefined && sub.subscribed && !sub.is_archived;
+}

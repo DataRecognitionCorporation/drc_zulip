@@ -429,7 +429,8 @@ export function can_user_manage_folder(): boolean {
 }
 
 // DRC: Members and guests cannot subscribe or unsubscribe themselves, or
-// open the channel settings overlay.
+// browse channels. Guests cannot open the channel settings overlay;
+// members only get its Personal tab (PAS-512).
 export function user_has_drc_channel_restrictions(): boolean {
     return !current_user.is_admin && !current_user.is_moderator;
 }
@@ -446,14 +447,30 @@ export function user_has_drc_notification_restrictions(): boolean {
     return !page_params.is_spectator && current_user.is_guest;
 }
 
-// DRC: Members only see the Desktop visual and audible columns of the
-// notification triggers tables, never Mobile, Email or @all (PAS-508).
-// Every row lists the desktop visual and audible settings first.
+// DRC: Members never see the Mobile or Email columns of the notification
+// triggers tables (PAS-508, PAS-512). Every row lists its settings in the
+// order Desktop visual, Desktop audible, Mobile, Email, @all.
+const DRC_HIDDEN_NOTIFICATION_TABLE_COLUMNS = new Set([2, 3]);
+
 export function filter_drc_notification_table_columns<T>(columns: T[]): T[] {
     if (!user_has_drc_settings_restrictions()) {
         return columns;
     }
-    return columns.slice(0, 2);
+    return columns.filter((_column, index) => !DRC_HIDDEN_NOTIFICATION_TABLE_COLUMNS.has(index));
+}
+
+// DRC: Members never see the per-channel Mobile or Email notification
+// settings in channel settings (PAS-512).
+const DRC_HIDDEN_CHANNEL_NOTIFICATION_SETTINGS = new Set([
+    "push_notifications",
+    "email_notifications",
+]);
+
+export function is_drc_hidden_channel_notification_setting(setting_name: string): boolean {
+    return (
+        user_has_drc_settings_restrictions() &&
+        DRC_HIDDEN_CHANNEL_NOTIFICATION_SETTINGS.has(setting_name)
+    );
 }
 
 // DRC: Members and guests get a reduced settings UI, cannot open
