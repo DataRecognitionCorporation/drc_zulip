@@ -458,7 +458,12 @@ export function show_settings_for(node: HTMLElement): void {
     assert(slim_sub !== undefined);
     stream_data.clean_up_description(slim_sub);
     const sub = stream_settings_data.get_sub_for_settings(slim_sub);
-    const all_settings = stream_settings(sub);
+    // DRC: Members and guests cannot turn on email notifications.
+    const all_settings = stream_settings(sub).filter(
+        (setting) =>
+            setting.name !== "email_notifications" ||
+            !settings_data.user_has_drc_settings_restrictions(),
+    );
 
     const other_settings: StreamSetting[] = [];
     const notification_settings = all_settings.filter((setting) => {

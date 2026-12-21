@@ -5,6 +5,10 @@ from email.headerregistry import Address
 from django.contrib.auth.models import UserManager
 from django.utils.timezone import now as timezone_now
 
+from zerver.lib.drc_email_notifications import (
+    EMAIL_NOTIFICATION_SETTINGS,
+    email_notifications_disabled,
+)
 from zerver.lib.i18n import get_default_language_for_new_user
 from zerver.lib.onboarding_steps import copy_onboarding_steps
 from zerver.lib.timezone import canonicalize_timezone
@@ -229,6 +233,13 @@ def create_user(
     else:
         # This will be executed only for bots.
         user_profile.save()
+
+    if email_notifications_disabled(user_profile):
+        # DRC: members and guests start with email notifications off,
+        # whatever the organization defaults say.
+        for setting_name in EMAIL_NOTIFICATION_SETTINGS:
+            setattr(user_profile, setting_name, False)
+        user_profile.save(update_fields=EMAIL_NOTIFICATION_SETTINGS)
 
     if bot_type is None and enable_marketing_emails is not None:
         user_profile.enable_marketing_emails = enable_marketing_emails
