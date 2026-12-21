@@ -222,7 +222,7 @@ prod = [
 ]
 docs = [
   # Needed to build RTD docs
-  "sphinx<8.2",  # 8.2.0 requires Python ≥ 3.11
+  "sphinx<8.3",  # 8.2.0 requires Python ≥ 3.11
   "sphinx-rtd-theme",
   "sphinx-design<0.9",  # 0.7.0 requires Python ≥ 3.11
   # Needed for copybutton
@@ -327,7 +327,7 @@ dev = [
   "python-debian",
 
   # Pattern-based lint tool
-  "semgrep<1.190.0", # https://github.com/semgrep/semgrep/issues/10408
+  "semgrep<1.191.0", # https://github.com/semgrep/semgrep/issues/10408
 
   # For sorting versions when uploading releases
   "natsort",
