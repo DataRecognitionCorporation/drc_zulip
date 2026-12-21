@@ -52,11 +52,11 @@ export const all_visibility_policies = {
     FOLLOWED: 3,
 } as const;
 
-// DRC: Members and guests can unmute a topic, but not mute it, so the
-// mute option is only offered when the topic is already muted.
+// DRC: Guests can unmute a topic, but not mute it, so the mute option is
+// only offered to them when the topic is already muted.
 export function should_offer_mute_option(visibility_policy: number | false): boolean {
     return (
-        !settings_data.user_has_drc_channel_restrictions() ||
+        !settings_data.user_has_drc_mute_restrictions() ||
         visibility_policy === all_visibility_policies.MUTED
     );
 }

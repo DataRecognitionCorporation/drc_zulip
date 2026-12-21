@@ -68,8 +68,8 @@
                 {{/if}}
             </a>
         </li>
-        {{!-- DRC: Members and guests can unmute a channel, but not mute it. --}}
-        {{#if (or stream.is_muted (not has_drc_channel_restrictions))}}
+        {{!-- DRC: Guests can unmute a channel, but not mute it. --}}
+        {{#if (or stream.is_muted (not has_drc_mute_restrictions))}}
         <li role="none" class="link-item popover-menu-list-item hidden-for-spectators">
             <a role="menuitem" class="toggle_stream_muted popover-menu-link" tabindex="0">
                 {{#if stream.is_muted}}
