@@ -6,6 +6,7 @@ import render_message_reaction from "../templates/message_reaction.hbs";
 import render_message_reactions from "../templates/message_reactions.hbs";
 
 import * as blueslip from "./blueslip.ts";
+import {PAS_ANNOUNCEMENTS_CHANNEL_NAME} from "./buddy_data.ts";
 import * as channel from "./channel.ts";
 import type {RawLocalMessage} from "./echo.ts";
 import * as emoji from "./emoji.ts";
@@ -29,6 +30,14 @@ export type ReactionEvent = {
     emoji_name: string;
     emoji_code: string;
 };
+
+// DRC: Nobody may add reactions in PAS Announcements; the server
+// rejects them too. Removing an existing reaction is still allowed.
+export function can_add_reaction(message: Message): boolean {
+    return !(
+        message.type === "stream" && message.display_recipient === PAS_ANNOUNCEMENTS_CHANNEL_NAME
+    );
+}
 
 export function get_local_reaction_id(rendering_details: EmojiRenderingDetails): string {
     return [rendering_details.reaction_type, rendering_details.emoji_code].join(",");
@@ -86,6 +95,9 @@ function update_ui_and_send_reaction_ajax(
     const local_id = get_local_reaction_id(rendering_details);
     const has_reacted = current_user_has_reacted_to_emoji(message, local_id);
     const operation = has_reacted ? "remove" : "add";
+    if (operation === "add" && !can_add_reaction(message)) {
+        return;
+    }
     const reaction = create_reaction(message.id, rendering_details);
 
     // To avoid duplicate requests to the server, we construct a

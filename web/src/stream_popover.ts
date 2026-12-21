@@ -145,6 +145,7 @@ function build_stream_popover(opts: {elt: HTMLElement; stream_id: number}): void
         show_go_to_channel_feed,
         show_go_to_list_of_topics,
         has_drc_channel_restrictions: settings_data.user_has_drc_channel_restrictions(),
+        has_drc_mute_restrictions: settings_data.user_has_drc_mute_restrictions(),
     });
 
     popover_menus.toggle_popover_menu(

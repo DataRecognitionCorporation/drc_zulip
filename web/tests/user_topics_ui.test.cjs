@@ -128,7 +128,8 @@ test("toggle_topic_visibility_policy with DRC restrictions", ({override, overrid
         topic: "java",
     };
 
-    // Members and guests cannot mute a topic.
+    // Guests cannot mute a topic.
+    override(current_user, "is_guest", true);
     user_topics_ui.toggle_topic_visibility_policy(message);
     assert.ok(!user_topics.is_topic_muted(design.stream_id, "java"));
 
@@ -139,4 +140,9 @@ test("toggle_topic_visibility_policy with DRC restrictions", ({override, overrid
         user_topics.get_topic_visibility_policy(design.stream_id, "java"),
         user_topics.all_visibility_policies.INHERIT,
     );
+
+    // Members can mute a topic.
+    override(current_user, "is_guest", false);
+    user_topics_ui.toggle_topic_visibility_policy(message);
+    assert.ok(user_topics.is_topic_muted(design.stream_id, "java"));
 });
