@@ -1,10 +1,11 @@
 from typing import Literal
 
+from django.utils.translation import gettext as _
 from typing_extensions import TypedDict
 
 from zerver.actions.user_topics import do_set_user_topic_visibility_policy
 from zerver.lib.emoji import check_emoji_request, get_emoji_data
-from zerver.lib.exceptions import ReactionExistsError
+from zerver.lib.exceptions import JsonableError, ReactionExistsError
 from zerver.lib.message import (
     access_message_and_usermessage,
     event_recipient_ids_for_action_on_messages,
@@ -15,8 +16,13 @@ from zerver.lib.message import (
 from zerver.lib.message_cache import update_message_cache
 from zerver.lib.streams import access_stream_by_id
 from zerver.lib.user_message import create_historical_user_messages
-from zerver.models import Message, Reaction, UserProfile
+from zerver.models import Message, Reaction, Stream, UserProfile
 from zerver.tornado.django_api import send_event_on_commit
+
+# DRC: every user is subscribed to this channel, so each reaction fans
+# out to thousands of clients and overloads the server. Nobody may add
+# reactions to its messages.
+PAS_ANNOUNCEMENTS_CHANNEL_NAME = "PAS Announcements"
 
 
 class ReactionEvent(TypedDict):
@@ -113,6 +119,14 @@ def check_add_reaction(
     message, user_message = access_message_and_usermessage(
         user_profile, message_id, lock_message=True, is_modifying_message=True
     )
+
+    if (
+        message.is_channel_message
+        and Stream.objects.filter(
+            recipient_id=message.recipient_id, name__iexact=PAS_ANNOUNCEMENTS_CHANNEL_NAME
+        ).exists()
+    ):
+        raise JsonableError(_("Reactions are not allowed in this channel."))
 
     if emoji_code is None or reaction_type is None:
         emoji_data = get_emoji_data(message.realm_id, emoji_name)

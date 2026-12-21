@@ -939,6 +939,10 @@ export function start_picker_for_message_reaction(
     reference: tippy.ReferenceElement,
     message_id: number,
 ): void {
+    const message = message_store.get(message_id);
+    if (message !== undefined && !reactions.can_add_reaction(message)) {
+        return;
+    }
     session_manager.start_picker_for_message_reaction(reference, message_id);
 }
 

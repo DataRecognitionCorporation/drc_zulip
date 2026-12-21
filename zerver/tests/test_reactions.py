@@ -4,7 +4,11 @@ from unittest import mock
 import orjson
 from typing_extensions import override
 
-from zerver.actions.reactions import notify_reaction_update
+from zerver.actions.reactions import (
+    PAS_ANNOUNCEMENTS_CHANNEL_NAME,
+    do_add_reaction,
+    notify_reaction_update,
+)
 from zerver.actions.streams import (
     do_change_stream_group_based_setting,
     do_change_stream_permission,
@@ -17,7 +21,7 @@ from zerver.lib.exceptions import JsonableError
 from zerver.lib.message_cache import extract_message_dict
 from zerver.lib.test_classes import ZulipTestCase
 from zerver.lib.test_helpers import zulip_reaction_info
-from zerver.models import Message, Reaction, RealmEmoji, UserMessage
+from zerver.models import Message, Reaction, RealmEmoji, UserMessage, UserProfile
 from zerver.models.realms import get_realm
 from zerver.models.streams import Subscription
 
@@ -294,6 +298,85 @@ class ReactionMessageIDTest(ZulipTestCase):
             reaction_sender, f"/api/v1/messages/{pm_id}/reactions", reaction_info
         )
         self.assert_json_error(result, "Invalid message(s)")
+
+
+class PASAnnouncementsReactionTest(ZulipTestCase):
+    """DRC (PAS-510): nobody may add a reaction in PAS Announcements."""
+
+    error = "Reactions are not allowed in this channel."
+    thumbs_up = {"emoji_name": "+1", "emoji_code": "1f44d", "reaction_type": "unicode_emoji"}
+
+    def send_announcement(self) -> int:
+        sender = self.example_user("iago")
+        for user in self.users_to_check():
+            self.subscribe(user, PAS_ANNOUNCEMENTS_CHANNEL_NAME)
+        self.subscribe(sender, PAS_ANNOUNCEMENTS_CHANNEL_NAME)
+        return self.send_stream_message(sender, PAS_ANNOUNCEMENTS_CHANNEL_NAME)
+
+    def users_to_check(self) -> list[UserProfile]:
+        return [
+            self.example_user("hamlet"),
+            self.example_user("polonius"),  # guest
+            self.example_user("shiva"),  # moderator
+            self.example_user("iago"),  # administrator
+            self.example_user("desdemona"),  # owner
+            self.example_user("default_bot"),
+        ]
+
+    def assert_reaction_rejected(self, message_id: int, reaction_info: dict[str, str]) -> None:
+        for user in self.users_to_check():
+            result = self.api_post(user, f"/api/v1/messages/{message_id}/reactions", reaction_info)
+            self.assert_json_error(result, self.error)
+            self.assertFalse(Reaction.objects.filter(user_profile=user).exists())
+
+    def test_emoji_picker_and_keyboard_shortcut(self) -> None:
+        # The web app's emoji picker, its message actions menu, and the
+        # `+` shortcut all send the full (name, code, type) triple.
+        self.assert_reaction_rejected(self.send_announcement(), self.thumbs_up)
+
+    def test_api_with_emoji_name_only(self) -> None:
+        # Simple API clients, including mobile, may send only the name.
+        self.assert_reaction_rejected(self.send_announcement(), {"emoji_name": "smile"})
+
+    def test_realm_and_zulip_emoji(self) -> None:
+        message_id = self.send_announcement()
+        realm_emoji = RealmEmoji.objects.get(name="green_tick")
+        self.assert_reaction_rejected(
+            message_id,
+            {
+                "emoji_name": "green_tick",
+                "emoji_code": str(realm_emoji.id),
+                "reaction_type": "realm_emoji",
+            },
+        )
+        self.assert_reaction_rejected(message_id, zulip_reaction_info())
+
+    def test_vote_on_existing_reaction_pill(self) -> None:
+        # Clicking an existing reaction pill (or the `=` shortcut)
+        # votes for that reaction.  Reactions from before this block
+        # stay in place, but nobody may add a vote to them.
+        message_id = self.send_announcement()
+        cordelia = self.example_user("cordelia")
+        do_add_reaction(
+            cordelia, Message.objects.get(id=message_id), "+1", "1f44d", "unicode_emoji"
+        )
+        self.assert_reaction_rejected(message_id, self.thumbs_up)
+        self.assertEqual(Reaction.objects.filter(message_id=message_id).count(), 1)
+
+    def test_existing_reaction_can_be_removed(self) -> None:
+        message_id = self.send_announcement()
+        hamlet = self.example_user("hamlet")
+        do_add_reaction(hamlet, Message.objects.get(id=message_id), "+1", "1f44d", "unicode_emoji")
+        result = self.api_delete(hamlet, f"/api/v1/messages/{message_id}/reactions", self.thumbs_up)
+        self.assert_json_success(result)
+        self.assertFalse(Reaction.objects.filter(message_id=message_id).exists())
+
+    def test_other_channels_allow_reactions(self) -> None:
+        message_id = self.send_stream_message(self.example_user("iago"), "Denmark")
+        result = self.api_post(
+            self.example_user("hamlet"), f"/api/v1/messages/{message_id}/reactions", self.thumbs_up
+        )
+        self.assert_json_success(result)
 
 
 class ReactionTest(ZulipTestCase):

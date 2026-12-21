@@ -435,6 +435,45 @@ test("prevent_simultaneous_requests_updating_reaction", ({override_rewire}) => {
     assert.equal(stub.num_calls, 1);
 });
 
+test("PAS Announcements blocks adding reactions", ({override, override_rewire}) => {
+    // DRC (PAS-510): the emoji picker, the `+` and `=` shortcuts and
+    // clicking a reaction pill must not add a reaction here.
+    const message = {
+        ...sample_message_with_clean_reactions(),
+        type: "stream",
+        display_recipient: "PAS Announcements",
+    };
+    override(message_store, "get", () => message);
+    assert.equal(reactions.can_add_reaction(message), false);
+    assert.equal(reactions.can_add_reaction({...message, display_recipient: "Denmark"}), true);
+    assert.equal(
+        reactions.can_add_reaction({...message, type: "private", display_recipient: []}),
+        true,
+    );
+
+    override_rewire(
+        reactions,
+        "add_reaction",
+        () => {
+            throw new Error("unexpected add_reaction");
+        },
+        {unused: false},
+    );
+    channel.post = () => {
+        throw new Error("unexpected post");
+    };
+    reactions.toggle_emoji_reaction(message, "alien");
+    reactions.process_reaction_click(message.id, "unicode_emoji,1f44b");
+
+    // Removing one's own existing reaction still works.
+    override_rewire(reactions, "remove_reaction", noop);
+    const stub = make_stub();
+    channel.del = stub.f;
+    reactions.toggle_emoji_reaction(message, "smile");
+    assert.equal(stub.num_calls, 1);
+    stub.get_args("args").args.success();
+});
+
 function stub_reactions(message_id) {
     const $message_reactions = $.create("reactions-stub");
     const $message_row = $.create(`#message-row-1-${CSS.escape(message_id)}`);
