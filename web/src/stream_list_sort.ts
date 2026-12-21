@@ -331,55 +331,19 @@ export function sort_groups(
     };
 
     const regular_folder_sections: StreamListSection[] = [];
-    const demoted_folder_sections: StreamListSection[] = [];
     if (channel_folders.should_show_channel_folders()) {
         // Build folder sections in depth-first tree order (parent immediately
-        // followed by its descendants) so the sidebar reads as an indented
-        // tree. A folder with channels only in its descendants still needs a
-        // section to act as a collapsible header, which is why every ancestor
-        // of a non-empty folder is in folder_ids_needing_section.
-        const children_by_parent = new Map<number | null, number[]>();
+        // followed by its descendants, siblings A-Z) so the sidebar reads as an
+        // indented tree. A folder with channels only in its descendants still
+        // needs a section to act as a collapsible header, which is why every
+        // ancestor of a non-empty folder is in folder_ids_needing_section.
+        //
+        // DRC (PAS-505): Unlike upstream, folders with no active, unmuted
+        // channels are not demoted below "OTHER"; every folder stays in A-Z
+        // order and "OTHER" is always the last section.
         for (const folder of channel_folders.get_channel_folders_in_tree_order()) {
-            const siblings = children_by_parent.get(folder.parent_id) ?? [];
-            siblings.push(folder.id);
-            children_by_parent.set(folder.parent_id, siblings);
-        }
-
-        // Walk the tree in pre-order, emitting a section for each folder that
-        // is part of a non-empty subtree. Returns the sections for the subtree
-        // rooted at `folder_id` (root first), and whether that subtree has any
-        // default-visible (active, unmuted) channel, used to decide root
-        // demotion.
-        const collect_subtree = (
-            folder_id: number,
-        ): {sections: StreamListSection[]; has_visible: boolean} => {
-            const sections: StreamListSection[] = [];
-            let has_visible = false;
-            if (folder_ids_needing_section.has(folder_id)) {
-                const section = build_section_for_folder(folder_id);
-                sections.push(section);
-                has_visible ||= section.default_visible_streams.length > 0;
-            }
-            for (const child_id of children_by_parent.get(folder_id) ?? []) {
-                const child_result = collect_subtree(child_id);
-                sections.push(...child_result.sections);
-                has_visible ||= child_result.has_visible;
-            }
-            return {sections, has_visible};
-        };
-
-        // Root folders keep their subtree contiguous. A root whose entire
-        // subtree has no active, unmuted channels is demoted below "OTHER",
-        // matching the prior flat behavior for single folders.
-        for (const root_id of children_by_parent.get(null) ?? []) {
-            if (!folder_ids_needing_section.has(root_id)) {
-                continue;
-            }
-            const {sections, has_visible} = collect_subtree(root_id);
-            if (has_visible) {
-                regular_folder_sections.push(...sections);
-            } else {
-                demoted_folder_sections.push(...sections);
+            if (folder_ids_needing_section.has(folder.id)) {
+                regular_folder_sections.push(build_section_for_folder(folder.id));
             }
         }
     } else {
@@ -406,12 +370,7 @@ export function sort_groups(
     }
 
     // This needs to have the same ordering as the order they're displayed in the sidebar.
-    const new_sections = [
-        pinned_section,
-        ...regular_folder_sections,
-        normal_section,
-        ...demoted_folder_sections,
-    ];
+    const new_sections = [pinned_section, ...regular_folder_sections, normal_section];
 
     for (const section of new_sections) {
         section.default_visible_streams.sort(compare_function);
