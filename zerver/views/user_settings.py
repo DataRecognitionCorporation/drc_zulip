@@ -38,6 +38,11 @@ from zerver.actions.user_settings import (
 from zerver.actions.users import generate_password_reset_url
 from zerver.decorator import human_users_only, require_post
 from zerver.lib.avatar import avatar_url
+from zerver.lib.drc_email_notifications import (
+    EMAIL_NOTIFICATION_SETTINGS,
+    check_can_enable_email_notifications,
+    email_notifications_disabled,
+)
 from zerver.lib.email_notifications import enqueue_welcome_emails
 from zerver.lib.email_validation import (
     get_realm_email_validator,
@@ -448,6 +453,11 @@ def json_change_settings(
             users_to_update = [
                 user for user in eligible_users if getattr(user, setting_name) != requested_value
             ]
+            if setting_name in EMAIL_NOTIFICATION_SETTINGS and requested_value is True:
+                # DRC: email notifications stay off for members and guests.
+                users_to_update = [
+                    user for user in users_to_update if not email_notifications_disabled(user)
+                ]
 
             if users_to_update:
                 bulk_change_user_setting(
@@ -464,6 +474,10 @@ def json_change_settings(
         # DRC: Restricted users may turn invisible mode off, but not on;
         # administrators cannot change this setting for them.
         check_can_change_own_status_and_profile(user_profile)
+
+    if any(request_settings.get(name) is True for name in EMAIL_NOTIFICATION_SETTINGS):
+        # DRC: members and guests may not turn on email notifications.
+        check_can_enable_email_notifications(user_profile)
 
     if (
         default_language is not None

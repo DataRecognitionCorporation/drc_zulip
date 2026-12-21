@@ -24,10 +24,18 @@ from zerver.actions.user_groups import (
     do_send_user_group_members_update_event,
     update_users_in_full_members_system_group,
 )
-from zerver.actions.user_settings import do_change_avatar_fields, do_change_full_name
+from zerver.actions.user_settings import (
+    do_change_avatar_fields,
+    do_change_full_name,
+    do_change_user_setting,
+)
 from zerver.lib.bot_config import ConfigError, get_bot_config, get_bot_configs, set_bot_config
 from zerver.lib.cache import bot_dict_fields, flush_user_profile
 from zerver.lib.create_user import create_user_profile
+from zerver.lib.drc_email_notifications import (
+    EMAIL_NOTIFICATION_SETTINGS,
+    email_notifications_disabled,
+)
 from zerver.lib.event_types import BotServicesOutgoing
 from zerver.lib.invites import revoke_invites_generated_by_user
 from zerver.lib.remote_server import maybe_enqueue_audit_log_upload
@@ -717,6 +725,27 @@ def do_change_user_role(
         )
 
     send_stream_events_for_role_update(user_profile, previously_accessible_streams)
+
+    if email_notifications_disabled(user_profile):
+        # DRC: a user demoted to member or guest loses email notifications.
+        turn_off_email_notifications(user_profile, acting_user=acting_user)
+
+
+def turn_off_email_notifications(
+    user_profile: UserProfile, *, acting_user: UserProfile | None
+) -> None:
+    for setting_name in EMAIL_NOTIFICATION_SETTINGS:
+        if getattr(user_profile, setting_name):
+            do_change_user_setting(user_profile, setting_name, False, acting_user=acting_user)
+
+    # do_change_subscription_property needs its own durable transaction, so
+    # update the rows directly. No event is sent; members and guests cannot
+    # see the channel email setting.
+    Subscription.objects.filter(
+        user_profile=user_profile,
+        recipient__type=Recipient.STREAM,
+        email_notifications=True,
+    ).update(email_notifications=False)
 
 
 @transaction.atomic(savepoint=False)

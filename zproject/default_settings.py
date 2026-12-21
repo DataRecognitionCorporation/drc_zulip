@@ -545,6 +545,10 @@ RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS: bool = True
 # moderators can.
 RESTRICT_STATUS_AND_PROFILE_FOR_MEMBERS_AND_GUESTS: bool = True
 
+# DRC: if True, human members and guests have message notification and digest
+# emails turned off and may not turn them on; administrators and moderators can.
+DISABLE_EMAIL_NOTIFICATIONS_FOR_MEMBERS_AND_GUESTS: bool = True
+
 # DRC: if True, Notification Bot sends a user a direct message when someone
 # else changes their full name, role, or custom profile fields.
 SEND_USER_PROFILE_UPDATE_NOTIFICATIONS: bool = False

@@ -54,6 +54,7 @@ from zerver.decorator import (
 )
 from zerver.lib.channel_folders import get_channel_folder_by_id
 from zerver.lib.default_streams import get_default_stream_ids_for_realm
+from zerver.lib.drc_email_notifications import check_can_enable_email_notifications
 from zerver.lib.email_mirror_helpers import encode_email_address, get_channel_email_token
 from zerver.lib.exceptions import (
     CannotManageDefaultChannelError,
@@ -1399,6 +1400,9 @@ def update_subscription_properties_backend(
         )
         if is_mute_request:
             check_can_manage_own_channel_controls(user_profile)
+        if property == "email_notifications" and value is True:
+            # DRC: members and guests may not turn on email notifications.
+            check_can_enable_email_notifications(user_profile)
 
         (stream, sub) = access_stream_by_id(user_profile, stream_id)
         if sub is None:
