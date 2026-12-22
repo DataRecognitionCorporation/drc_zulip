@@ -2,7 +2,9 @@
 
 // Test a branch or pull request, build a Zulip production test package
 // (tarball), publish it to the dev Artifactory repo, and deploy it to dev for
-// pull requests into drc_12.3.x.
+// builds of drc_12.3.x, so dev runs what was last merged. A same-repository
+// pull request into drc_12.3.x deploys only as a preview, when it is labeled
+// "deploy-dev" and changes no migrations.
 //
 // This Jenkinsfile lives in the drc_zulip application repo so that the
 // zulip-build-package multibranch job can discover it per branch/PR and build
@@ -13,7 +15,8 @@
 //
 // Nothing is published or deployed unless every test suite passes. The results
 // are reported as the "Zulip Test Suite" GitHub check. The test suites are
-// defined in jenkins/test-suite.groovy.
+// defined in jenkins/test-suite.groovy. A failed deploy, for example because a
+// newer commit superseded this one, does not fail the build.
 //
 // Pull requests labeled "dependencies", as Dependabot labels its updates, are
 // only tested, by the zulip-test job (jenkins/test); this job's label filter
@@ -162,22 +165,38 @@ pipeline {
     }
     stage('Deploy Dev') {
       when {
-        allOf {
-          changeRequest target: 'drc_12.3.x'
-          expression { !env.CHANGE_FORK }
-          expression { !isDependencyUpdate() }
+        anyOf {
+          branch 'drc_12.3.x'
+          allOf {
+            changeRequest target: 'drc_12.3.x'
+            expression { !env.CHANGE_FORK }
+            expression { !isDependencyUpdate() }
+            expression { isPreviewRequested() }
+          }
         }
       }
       steps {
         configFileProvider([configFile(fileId: 'zulip-dev-deploy', variable: 'DEPLOY_CONFIG')]) {
           script {
             def config = readJSON file: env.DEPLOY_CONFIG
-            build job: config.job, wait: true, propagate: true, parameters: [
-              string(name: 'PR_NUMBER', value: env.CHANGE_ID),
+            // An empty PR_NUMBER deploys the head of drc_12.3.x.
+            def deploy = build job: config.job, wait: true, propagate: false, parameters: [
+              string(name: 'PR_NUMBER', value: env.CHANGE_ID ?: ''),
               string(name: 'VERSION', value: env.PACKAGE_VERSION),
               string(name: 'SHA256', value: env.PACKAGE_SHA256),
               string(name: 'REVISION', value: env.SOURCE_REVISION)
             ]
+            if (deploy.result != 'SUCCESS') {
+              String message = "Deploy to dev ended ${deploy.result}: ${deploy.absoluteUrl}"
+              currentBuild.description = message
+              // The tests passed, so a pull request's check stays green; a
+              // branch build is marked unstable so the failure is visible.
+              if (env.CHANGE_ID) {
+                echo "WARNING: ${message}"
+              } else {
+                unstable(message)
+              }
+            }
           }
         }
       }
@@ -206,4 +225,26 @@ boolean isDependencyUpdate() {
     }
   }
   return false
+}
+
+// A pull request deploys to dev before merge only when labeled "deploy-dev",
+// and never when it changes a migration, which dev Aurora would keep even if
+// the pull request is later changed or closed.
+boolean isPreviewRequested() {
+  boolean labeled = false
+  for (String label : pullRequest.labels) {
+    if (label == 'deploy-dev') {
+      labeled = true
+    }
+  }
+  if (!labeled) {
+    return false
+  }
+  for (def file : pullRequest.files) {
+    if (file.filename ==~ /(.*\/)?migrations\/[^\/]+\.py/) {
+      echo "Not deploying a preview: ${file.filename} changes a migration."
+      return false
+    }
+  }
+  return true
 }
