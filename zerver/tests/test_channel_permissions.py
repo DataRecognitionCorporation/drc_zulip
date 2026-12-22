@@ -1074,6 +1074,7 @@ class ChannelAdministerPermissionTest(ZulipTestCase):
         hamlet = self.example_user("hamlet")
 
         stream = self.make_stream("test_stream", invite_only=True)
+        self.set_subscription_groups_to_nobody(stream)
 
         do_change_stream_group_based_setting(
             stream, "can_administer_channel_group", self.members_group, acting_user=self.admin
@@ -1283,6 +1284,7 @@ class ChannelAdministerPermissionTest(ZulipTestCase):
         for user in [self.admin, self.moderator, hamlet, prospero]:
             self.unsubscribe(user, stream.name)
 
+        self.set_subscription_groups_to_nobody(get_stream(stream.name, self.realm))
         for setting_name in Stream.stream_permission_group_settings:
             self.do_test_updating_group_settings_for_unsubscribed_private_channels(setting_name)
 

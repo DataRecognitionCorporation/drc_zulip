@@ -458,6 +458,7 @@ class GetStreamsTest(ZulipTestCase):
         realm = get_realm("zulip")
         email_gateway_bot = get_system_bot(settings.EMAIL_GATEWAY_BOT, realm.id)
         denmark_stream = get_stream("Denmark", realm)
+        self.set_subscription_groups_to_nobody(denmark_stream)
         result = self.client_get(f"/json/streams/{denmark_stream.id}/email_address")
         json = self.assert_json_success(result)
         email_token = get_channel_email_token(

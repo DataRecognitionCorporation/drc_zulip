@@ -166,6 +166,7 @@ class TopicHistoryTest(ZulipTestCase):
             "private_stream",
             invite_only=True,
         )
+        self.set_subscription_groups_to_nobody(private_stream)
         endpoint = f"/json/users/me/{private_stream.id}/topics"
         result = self.client_get(endpoint, {})
         self.assert_json_error(result, "Invalid channel ID")

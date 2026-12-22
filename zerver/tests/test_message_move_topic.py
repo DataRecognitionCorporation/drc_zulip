@@ -712,6 +712,7 @@ class MessageMoveTopicTest(ZulipTestCase):
         private_stream = self.make_stream(
             "private target", invite_only=True, history_public_to_subscribers=False
         )
+        self.set_subscription_groups_to_nobody(private_stream)
         self.subscribe(desdemona, private_stream.name)
         # Othello has content access to the target via subscription.
         self.subscribe(othello, private_stream.name)

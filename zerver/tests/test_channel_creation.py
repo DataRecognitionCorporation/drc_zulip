@@ -1,4 +1,5 @@
 import orjson
+from django.test import override_settings
 
 from zerver.actions.channel_folders import check_add_channel_folder
 from zerver.actions.realm_settings import (
@@ -20,6 +21,7 @@ from zerver.lib.streams import (
 from zerver.lib.test_classes import ZulipTestCase, get_topic_messages
 from zerver.lib.test_helpers import reset_email_visibility_to_everyone_in_zulip_realm
 from zerver.lib.types import UserGroupMembersData, UserGroupMembersDict
+from zerver.lib.user_groups import get_server_supported_permission_settings
 from zerver.models import (
     Message,
     NamedUserGroup,
@@ -160,6 +162,7 @@ class TestCreateStreams(ZulipTestCase):
 
         hamlet = self.example_user("hamlet")
         core_stream = self.make_stream("core", realm, True, history_public_to_subscribers=True)
+        self.set_subscription_groups_to_nobody(core_stream)
         self.subscribe(hamlet, "core")
         msg_id = self.send_stream_message(hamlet, "core", topic_name="testing")
 
@@ -999,9 +1002,6 @@ class TestCreateStreams(ZulipTestCase):
             )
         self.assert_json_success(result)
 
-        nobody_group = NamedUserGroup.objects.get(
-            name=SystemGroups.NOBODY, realm_for_sharding=realm, is_system_group=True
-        )
         admins_group = NamedUserGroup.objects.get(
             name=SystemGroups.ADMINISTRATORS, realm_for_sharding=realm, is_system_group=True
         )
@@ -1027,10 +1027,12 @@ class TestCreateStreams(ZulipTestCase):
             [],
         )
 
-        self.assertEqual(stream.can_add_subscribers_group_id, nobody_group.id)
+        # DRC: can_add_subscribers_group and can_subscribe_group default
+        # to Administrators rather than upstream's Nobody (PAS-525).
+        self.assertEqual(stream.can_add_subscribers_group_id, admins_group.id)
         self.assertEqual(stream.can_remove_subscribers_group_id, admins_group.id)
         self.assertEqual(stream.can_send_message_group_id, everyone_group.id)
-        self.assertEqual(stream.can_subscribe_group_id, nobody_group.id)
+        self.assertEqual(stream.can_subscribe_group_id, admins_group.id)
 
         # Check setting values sent in stream creation events.
         event_stream = events[0]["event"]["streams"][0]
@@ -1039,10 +1041,10 @@ class TestCreateStreams(ZulipTestCase):
             UserGroupMembersDict(direct_members=[hamlet.id], direct_subgroups=[]),
         )
 
-        self.assertEqual(event_stream["can_add_subscribers_group"], nobody_group.id)
+        self.assertEqual(event_stream["can_add_subscribers_group"], admins_group.id)
         self.assertEqual(event_stream["can_remove_subscribers_group"], admins_group.id)
         self.assertEqual(event_stream["can_send_message_group"], everyone_group.id)
-        self.assertEqual(event_stream["can_subscribe_group"], nobody_group.id)
+        self.assertEqual(event_stream["can_subscribe_group"], admins_group.id)
 
     def test_acting_user_is_creator(self) -> None:
         """
@@ -1307,3 +1309,74 @@ class TestCreateStreams(ZulipTestCase):
         self.assertNotEqual(
             stream_1.can_add_subscribers_group_id, stream_2.can_add_subscribers_group_id
         )
+
+
+@override_settings(RESTRICT_CHANNEL_CONTROLS_FOR_MEMBERS_AND_GUESTS=True)
+class DefaultAdminSubscriptionPermissionsTest(ZulipTestCase):
+    # DRC: New channels default can_subscribe_group and
+    # can_add_subscribers_group to Administrators instead of upstream's
+    # Nobody, so admins can join them and add people. Channels are
+    # created by a moderator (shiva), who is not an administrator.
+    def test_new_channels_default_to_administrators(self) -> None:
+        shiva = self.example_user("shiva")
+        realm = shiva.realm
+        admins_group = NamedUserGroup.objects.get(
+            name=SystemGroups.ADMINISTRATORS, realm_for_sharding=realm, is_system_group=True
+        )
+
+        for stream_name, invite_only in [("new_private", True), ("new_public", False)]:
+            self.assert_json_success(
+                self.subscribe_via_post(shiva, [stream_name], invite_only=invite_only)
+            )
+            stream = get_stream(stream_name, realm)
+            self.assertEqual(stream.can_subscribe_group_id, admins_group.id)
+            self.assertEqual(stream.can_add_subscribers_group_id, admins_group.id)
+
+        # The web app reads its Create channel defaults from here.
+        stream_settings = get_server_supported_permission_settings().stream
+        for setting_name in ["can_subscribe_group", "can_add_subscribers_group"]:
+            self.assertEqual(
+                stream_settings[setting_name].default_group_name, SystemGroups.ADMINISTRATORS
+            )
+
+    def test_admin_can_join_and_add_others_to_new_private_channel(self) -> None:
+        shiva = self.example_user("shiva")
+        iago = self.example_user("iago")
+        othello = self.example_user("othello")
+        self.assert_json_success(self.subscribe_via_post(shiva, ["new_private"], invite_only=True))
+        stream = get_stream("new_private", shiva.realm)
+
+        self.assert_json_success(
+            self.subscribe_via_post(
+                iago, [stream.name], {"principals": orjson.dumps([othello.id]).decode()}
+            )
+        )
+        self.assert_json_success(self.subscribe_via_post(iago, [stream.name]))
+        subscribers = self.users_subscribed_to_stream(stream.name, stream.realm)
+        self.assertIn(othello, subscribers)
+        self.assertIn(iago, subscribers)
+
+    def test_members_and_guests_gain_no_rights_on_new_private_channel(self) -> None:
+        shiva = self.example_user("shiva")
+        othello = self.example_user("othello")
+        self.assert_json_success(self.subscribe_via_post(shiva, ["new_private"], invite_only=True))
+        stream = get_stream("new_private", shiva.realm)
+
+        access_error = f"Unable to access channel ({stream.name})."
+        for user, error in [
+            (self.example_user("hamlet"), access_error),
+            (self.example_user("cordelia"), access_error),
+            (self.example_user("polonius"), "Not allowed for guest users"),
+        ]:
+            result = self.subscribe_via_post(user, [stream.name], allow_fail=True)
+            self.assert_json_error(result, error)
+            result = self.subscribe_via_post(
+                user,
+                [stream.name],
+                {"principals": orjson.dumps([othello.id]).decode()},
+                allow_fail=True,
+            )
+            self.assert_json_error(result, error)
+
+        subscribers = self.users_subscribed_to_stream(stream.name, stream.realm)
+        self.assertEqual(subscribers, [shiva])

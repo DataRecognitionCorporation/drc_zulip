@@ -169,7 +169,9 @@ class Stream(models.Model):
         "can_add_subscribers_group": GroupPermissionSetting(
             allow_nobody_group=True,
             allow_everyone_group=False,
-            default_group_name=SystemGroups.NOBODY,
+            # DRC: Upstream defaults to Nobody. New channels default to
+            # Administrators so admins can join them and add people.
+            default_group_name=SystemGroups.ADMINISTRATORS,
         ),
         "can_administer_channel_group": GroupPermissionSetting(
             allow_nobody_group=True,
@@ -214,7 +216,8 @@ class Stream(models.Model):
         "can_subscribe_group": GroupPermissionSetting(
             allow_nobody_group=True,
             allow_everyone_group=False,
-            default_group_name=SystemGroups.NOBODY,
+            # DRC: Upstream defaults to Nobody; see can_add_subscribers_group.
+            default_group_name=SystemGroups.ADMINISTRATORS,
         ),
         "can_resolve_topics_group": GroupPermissionSetting(
             allow_nobody_group=True,
