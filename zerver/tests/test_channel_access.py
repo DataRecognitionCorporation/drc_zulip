@@ -96,6 +96,7 @@ class AccessStreamTest(ZulipTestCase):
         self.login_user(hamlet)
         self.subscribe_via_post(hamlet, [stream_name], invite_only=True)
         stream = get_stream(stream_name, hamlet.realm)
+        self.set_subscription_groups_to_nobody(stream)
 
         othello = self.example_user("othello")
         iago = self.example_user("iago")

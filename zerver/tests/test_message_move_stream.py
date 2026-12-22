@@ -468,6 +468,7 @@ class MessageMoveStreamTest(ZulipTestCase):
         self.login("iago")
 
         new_stream = self.make_stream("new", invite_only=True)
+        self.set_subscription_groups_to_nobody(new_stream)
         msg_id = self.send_stream_message(user_profile, "Verona", topic_name="test123")
 
         result = self.client_patch(
@@ -487,7 +488,8 @@ class MessageMoveStreamTest(ZulipTestCase):
         self.assertEqual(user_profile.role, UserProfile.ROLE_REALM_ADMINISTRATOR)
         self.login("iago")
 
-        self.make_stream("privatestream", invite_only=True)
+        private_stream = self.make_stream("privatestream", invite_only=True)
+        self.set_subscription_groups_to_nobody(private_stream)
         self.subscribe(user_profile, "privatestream")
         msg_id = self.send_stream_message(user_profile, "privatestream", topic_name="test123")
         self.unsubscribe(user_profile, "privatestream")

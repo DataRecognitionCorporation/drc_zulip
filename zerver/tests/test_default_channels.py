@@ -107,6 +107,7 @@ class DefaultStreamTest(ZulipTestCase):
         # Test admin can't access unsubscribed private stream for adding.
         stream_name = "private_stream"
         stream = self.make_stream(stream_name, invite_only=True)
+        self.set_subscription_groups_to_nobody(stream)
         self.subscribe(self.example_user("iago"), stream_name)
         result = self.client_post("/json/default_streams", dict(stream_id=stream.id))
         self.assert_json_error(result, "Invalid channel ID")

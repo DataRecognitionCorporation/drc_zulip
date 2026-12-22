@@ -236,7 +236,8 @@ class StreamAdminTest(ZulipTestCase):
     def test_make_stream_public(self) -> None:
         user_profile = self.example_user("hamlet")
         self.login_user(user_profile)
-        self.make_stream("private_stream_1", invite_only=True)
+        private_stream_1 = self.make_stream("private_stream_1", invite_only=True)
+        self.set_subscription_groups_to_nobody(private_stream_1)
         self.make_stream("private_stream_2", invite_only=True)
 
         self.set_user_role(user_profile, UserProfile.ROLE_REALM_ADMINISTRATOR)
@@ -2040,7 +2041,9 @@ class StreamAdminTest(ZulipTestCase):
         )
         self.assert_json_success(result)
 
-        stream_id = get_stream("private_stream", iago.realm).id
+        stream = get_stream("private_stream", iago.realm)
+        self.set_subscription_groups_to_nobody(stream)
+        stream_id = stream.id
         result = self.client_patch(f"/json/streams/{stream_id}", {"new_name": "new_private_stream"})
         self.assert_json_success(result)
 

@@ -115,6 +115,7 @@ from zerver.models import (
     UserStatus,
 )
 from zerver.models.clients import get_client
+from zerver.models.groups import SystemGroups
 from zerver.models.realms import clear_supported_auth_backends_cache, get_realm
 from zerver.models.recipients import get_or_create_direct_message_group
 from zerver.models.streams import StreamTopicsPolicyEnum, get_realm_stream, get_stream
@@ -1628,6 +1629,19 @@ Output:
         stream.recipient = recipient
         stream.save(update_fields=["recipient"])
         return stream
+
+    def set_subscription_groups_to_nobody(self, stream: Stream) -> None:
+        # DRC: New channels default can_subscribe_group and
+        # can_add_subscribers_group to Administrators (PAS-525), which
+        # gives admins content access to private channels they are not
+        # subscribed to. Upstream tests that check what an unsubscribed
+        # admin cannot do call this to restore upstream's Nobody default.
+        nobody_group = NamedUserGroup.objects.get(
+            name=SystemGroups.NOBODY, realm_for_sharding=stream.realm_id, is_system_group=True
+        )
+        stream.can_subscribe_group = nobody_group
+        stream.can_add_subscribers_group = nobody_group
+        stream.save(update_fields=["can_subscribe_group", "can_add_subscribers_group"])
 
     INVALID_STREAM_ID = 999999
 

@@ -107,6 +107,7 @@ class DeleteMessageTest(ZulipTestCase):
         # have a UserMessage row for the message.
         stream_name = "private_stream"
         stream = self.make_stream(stream_name, invite_only=True, history_public_to_subscribers=True)
+        self.set_subscription_groups_to_nobody(stream)
         self.subscribe(cordelia, stream_name)
         msg_id = self.send_stream_message(cordelia, stream_name, "Hello!")
         message = Message.objects.get(id=msg_id)
@@ -144,6 +145,7 @@ class DeleteMessageTest(ZulipTestCase):
         # messages being deleted and have content access to the stream.
         stream_name = "protected_history_stream"
         stream = self.make_stream(stream_name, invite_only=True)
+        self.set_subscription_groups_to_nobody(stream)
         self.subscribe(cordelia, stream_name)
 
         msg_id = self.send_stream_message(cordelia, stream_name, "Hello!")
@@ -1050,7 +1052,10 @@ class DeleteMessageTest(ZulipTestCase):
         self.assertEqual(iago.role, UserProfile.ROLE_REALM_ADMINISTRATOR)
         self.login("hamlet")
 
-        self.make_stream("privatestream", invite_only=True, history_public_to_subscribers=False)
+        stream = self.make_stream(
+            "privatestream", invite_only=True, history_public_to_subscribers=False
+        )
+        self.set_subscription_groups_to_nobody(stream)
         self.subscribe(hamlet, "privatestream")
         self.subscribe(iago, "privatestream")
         msg_id = self.send_stream_message(
