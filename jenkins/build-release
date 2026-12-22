@@ -9,7 +9,14 @@
 // so there is no separate clone and no pinned source branch.
 //
 // TAG_NAME is expected to be provided by the build (e.g. a tag-triggered
-// build). The tarball is named after it.
+// build). The tarball is named after it. A release tag (12.3.N) publishes to
+// the dev and prod Artifactory repos; a release candidate tag (12.3.N-rc.M),
+// which the zulip-release job's test mode creates, publishes to dev only. Any
+// other tag publishes nothing.
+//
+// release-candidate-guard: the zulip-release job checks for this line before it
+// builds a release candidate tag, so that a tag on an older commit, whose
+// pipeline publishes every tag to prod, is never built in test mode.
 //
 // Nothing is published unless every test suite passes, as in
 // jenkins/build-package. The results are reported as the "Zulip Test Suite"
@@ -50,6 +57,15 @@ pipeline {
   }
 
   stages {
+    stage('Check Tag') {
+      steps {
+        script {
+          if (!isReleaseTag() && !isReleaseCandidateTag()) {
+            error("Tag '${env.TAG_NAME}' is neither a release (12.3.N) nor a release candidate (12.3.N-rc.M); nothing to build.")
+          }
+        }
+      }
+    }
     // The tarball builds while the tests run, as in jenkins/build-package.
     stage('Test and Build') {
       parallel {
@@ -125,13 +141,17 @@ pipeline {
               arti_url: 'https://artifactory.datarecognitioncorp.com/artifactory',
               isYumRepo: false
             ])
-            uploadToArtifactory([
-              repo: 'devops-generic-prod',
-              pattern: "./*-${env.TAG_NAME}.tar.gz",
-              git_proj: 'zulip',
-              arti_url: 'https://artifactory.datarecognitioncorp.com/artifactory',
-              isYumRepo: false
-            ])
+            if (isReleaseTag()) {
+              uploadToArtifactory([
+                repo: 'devops-generic-prod',
+                pattern: "./*-${env.TAG_NAME}.tar.gz",
+                git_proj: 'zulip',
+                arti_url: 'https://artifactory.datarecognitioncorp.com/artifactory',
+                isYumRepo: false
+              ])
+            } else {
+              echo "Release candidate ${env.TAG_NAME}: published to devops-generic-dev only."
+            }
           }
         }
       }
@@ -145,4 +165,12 @@ def loadTestSuite() {
   String path = "${env.WORKSPACE_TMP}/test-suite.groovy"
   writeFile file: path, text: readTrusted('jenkins/test-suite.groovy')
   return load(path)
+}
+
+boolean isReleaseTag() {
+  return env.TAG_NAME ==~ /12\.3\.[0-9]+/
+}
+
+boolean isReleaseCandidateTag() {
+  return env.TAG_NAME ==~ /12\.3\.[0-9]+-rc\.[0-9]+/
 }
