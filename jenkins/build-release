@@ -10,16 +10,31 @@
 //
 // TAG_NAME is expected to be provided by the build (e.g. a tag-triggered
 // build). The tarball is named after it.
+//
+// Nothing is published unless every test suite passes, as in
+// jenkins/build-package. The results are reported as the "Zulip Test Suite"
+// GitHub check. The test suites are defined in jenkins/test-suite.groovy.
+
+import groovy.transform.Field
 
 @Library('DRC_Global_Pipeline_Libraries') _
 
 def has_failures = false
 
+// Tag of the drc/jenkins/zulip-ci image, which jenkins/ci/Jenkinsfile builds
+// with this branch's dependencies preinstalled. Pinned, as in
+// jenkins/build-package, rather than "latest", which follows the newest Zulip
+// version.
+@Field final String ZULIP_CI_IMAGE_VERSION = '12.3'
+
+// Loaded by the Tests stage.
+def testSuite
+
 pipeline {
   agent {
     kubernetes(
       drc_k8_agent(templates: [
-        [name: 'zulip-ci', isDefault: true]
+        [name: 'zulip-ci', isDefault: true, config: [version: ZULIP_CI_IMAGE_VERSION]]
       ])
     )
   }
@@ -35,33 +50,66 @@ pipeline {
   }
 
   stages {
-    stage('Configure') {
-      steps {
-        dir("${WORKSPACE}"){
-          script {
-            sh """#!/bin/bash
-              set -euo xtrace
-              git config zulip.zulipRemote origin
-
-              ./tools/provision --build-release-tarball-only
-            """
+    // The tarball builds while the tests run, as in jenkins/build-package.
+    stage('Test and Build') {
+      parallel {
+        stage('Tests') {
+          options {
+            timeout(time: 3, unit: 'HOURS')
+          }
+          steps {
+            script {
+              testSuite = loadTestSuite()
+              // The Package stage builds the release tarball.
+              testSuite.run(ZULIP_CI_IMAGE_VERSION, [])
+              // Failed suites only mark the build as failed, so stop here to
+              // skip publishing.
+              if (!testSuite.allSuitesPassed()) {
+                error('One or more test suites failed.')
+              }
+            }
+          }
+          post {
+            always {
+              script {
+                testSuite?.finish()
+              }
+            }
           }
         }
-      }
-    }
-    stage('Build') {
-      steps {
-        dir("${WORKSPACE}"){
-          script {
-            sh """#!/bin/bash
-              set -eu
-              git config zulip.zulipRemote origin
+        stage('Package') {
+          stages {
+            stage('Configure') {
+              steps {
+                dir("${WORKSPACE}"){
+                  script {
+                    sh """#!/bin/bash
+                      set -euo xtrace
+                      git config zulip.zulipRemote origin
 
-              source ./tools/ci/activate-venv
+                      ./tools/provision --build-release-tarball-only
+                    """
+                  }
+                }
+              }
+            }
+            stage('Build') {
+              steps {
+                dir("${WORKSPACE}"){
+                  script {
+                    sh """#!/bin/bash
+                      set -eu
+                      git config zulip.zulipRemote origin
 
-              ./tools/build-release-tarball ${env.TAG_NAME} \
-                && mv /tmp/tmp.*/*-${env.TAG_NAME}.tar.gz ./
-            """
+                      source ./tools/ci/activate-venv
+
+                      ./tools/build-release-tarball ${env.TAG_NAME} \
+                        && mv /tmp/tmp.*/*-${env.TAG_NAME}.tar.gz ./
+                    """
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -89,4 +137,12 @@ pipeline {
       }
     }
   }
+}
+
+// readTrusted fails, as for this Jenkinsfile, if an untrusted fork's pull
+// request changed the test suites, so that they cannot run its code here.
+def loadTestSuite() {
+  String path = "${env.WORKSPACE_TMP}/test-suite.groovy"
+  writeFile file: path, text: readTrusted('jenkins/test-suite.groovy')
+  return load(path)
 }
