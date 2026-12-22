@@ -341,6 +341,9 @@ dev = [
 
 [tool.uv]
 exclude-newer = "24 hours"
+override-dependencies = [
+  "wcmatch>=13.0.0",  # GHSA-5fhc-4v76-7q52; semgrep pins wcmatch~=8.3, but only calls glob.globmatch
+]
 no-binary-package = [
   # https://github.com/xmlsec/python-xmlsec/issues/320
   "lxml",
