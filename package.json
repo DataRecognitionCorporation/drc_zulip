@@ -91,7 +91,7 @@
     "uri-template-lite": "^26.11.0",
     "url-loader": "^4.1.1",
     "webfonts-loader": "^8.0.0",
-    "webpack": "^5.114.3",
+    "webpack": "5.113.0",
     "webpack-bundle-tracker": "^3.2.4",
     "webpack-cli": "^7.3.4",
     "zod": "^4.6.7"
@@ -169,7 +169,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vnu-jar": "^26.12.22",
-    "webpack-dev-server": "^6.4.1",
+    "webpack-dev-server": "6.2.1",
     "xvfb": "^0.4.0",
     "yaml": "^2.9.1",
     "zulip-js": "^2.0.8"
