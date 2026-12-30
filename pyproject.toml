@@ -59,7 +59,7 @@ prod = [
   "talon-core",
 
   # Needed for inlining the CSS in emails
-  "css-inline",
+  "css-inline<0.29",  # 0.29 warns that inline()'s default output changes in 1.0
 
   # Needed for JWT-based auth
   "pyjwt",
