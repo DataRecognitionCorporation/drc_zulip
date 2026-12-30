@@ -168,7 +168,7 @@
     "svgo": "^4.1.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vnu-jar": "^26.12.17",
+    "vnu-jar": "^26.12.22",
     "webpack-dev-server": "^6.2.1",
     "xvfb": "^0.4.0",
     "yaml": "^2.9.1",
